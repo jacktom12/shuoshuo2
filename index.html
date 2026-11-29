@@ -1373,19 +1373,6 @@ html:is([data-theme="dark"],[data-theme="halloween"]){--home-paper:#211b29;--hom
 <div aria-hidden="true" class="tag-drawer-overlay" id="tagDrawerOverlay"></div>
 <aside aria-label="标签筛选" aria-modal="true" class="tag-drawer hidden" id="tagBar" role="dialog">
 <div class="tag-drawer-head">
-<div class="tag-drawer-heading">
-<div class="tag-drawer-title">
-<span class="iconify text-lg" data-icon="mdi:tag-multiple-outline"></span>
-<span>标签</span>
-</div>
-<div class="tag-drawer-subtitle">
-<span>组合筛选</span>
-</div>
-</div>
-<button aria-label="关闭标签" class="tag-drawer-close" id="tagDrawerClose" title="关闭" type="button">
-<span class="iconify text-lg" data-icon="lucide:x"></span>
-</button>
-</div>
 <div class="tag-drawer-current">
 <div class="tag-drawer-current-label">
 <span>当前筛选</span>
@@ -1395,6 +1382,10 @@ html:is([data-theme="dark"],[data-theme="halloween"]){--home-paper:#211b29;--hom
 <span class="iconify text-sm" data-icon="lucide:x-circle"></span>
       清空
     </button>
+</div>
+<button aria-label="关闭标签" class="tag-drawer-close" id="tagDrawerClose" title="关闭" type="button">
+<span class="iconify text-lg" data-icon="lucide:x"></span>
+</button>
 </div>
 <div class="tag-drawer-body">
 <div class="tag-title">全部标签</div>
@@ -14193,6 +14184,32 @@ html:is([data-theme="dark"],[data-theme="halloween"]) #tagBar#tagBar .tag-drawer
   }
   #tagBar#tagBar .tag-drawer-list .tag-chip:hover{ padding:0 6px 0 8px!important; }
   #tagBar#tagBar .tag-drawer-list .tag-drawer-chip-name{ max-width:96px!important;font-size:11.5px!important; }
+}
+</style>
+<style id="tag-drawer-compact-head">
+/* 标签抽屉压缩头部：去掉「标签 / 组合筛选」标题行，当前筛选框直接并到关闭按钮左侧 */
+#tagBar#tagBar .tag-drawer-head{
+  align-items:center!important;
+  gap:10px!important;
+  padding:12px 24px!important;
+  border-bottom:1px solid var(--gl-hair)!important;
+}
+#tagBar#tagBar .tag-drawer-current{
+  flex:1 1 auto!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:8px 12px!important;
+  gap:10px!important;
+}
+#tagBar#tagBar .tag-drawer-current-label{ gap:2px!important; }
+#tagBar#tagBar .tag-drawer-close{
+  flex:0 0 auto!important;
+  width:30px!important;
+  height:30px!important;
+}
+#tagBar#tagBar .tag-drawer-body{ padding-top:8px!important; }
+@media (max-width:1023px){
+  #tagBar#tagBar .tag-drawer-head{ padding:10px 16px!important; }
 }
 </style>
 
