@@ -3268,7 +3268,9 @@ function renderTagChips(tags) {
   const clearBtn = $('#clearTagsBtn');
 
   const selected = [...state.selectedTags];
-  const unselected = (tags || []).filter(t => !state.selectedTags.has(t.id));
+  const allTags = tags || [];
+  const unselected = allTags.filter(t => !state.selectedTags.has(t.id));
+  const tagCountById = new Map(allTags.map(t => [String(t.id), t.count]));
 
   // 标签现在由左侧抽屉承载；数据和筛选状态仍然沿用原来的 state.selectedTags。
   if (!tags.length && !selected.length) {
@@ -3288,22 +3290,24 @@ function renderTagChips(tags) {
     : '未选择标签';
 
   // 选中的标签永远置顶，方便组合筛选时连续点击。
-  const chip = (id, { active = false, count = null } = {}) => {
+  // 紧凑徽章按钮：标签名 + 条数徽章，选中态依旧靠 active / aria-pressed 表达，筛选逻辑不变。
+  const chip = (id, { active = false } = {}) => {
     const name = tagNameMap.get(id) || String(id).replace(/^tag_/, '');
     const color = tagColor(id);
-    const dot = `<span class="tag-dot" style="--dot: var(--color-${color})"></span>`;
-    const countHtml = count != null ? `<span class="tag-count">${count}</span>` : '';
-    return `<button type="button" class="sidebar-tag tag-chip${active ? ' active' : ''}" data-tag="${escapeHtml(id)}">
-      ${dot}
+    const count = tagCountById.get(String(id));
+    const countHtml = count != null
+      ? `<span class="badge tag-count">${escapeHtml(String(count))}</span>`
+      : '';
+    return `<button type="button" class="sidebar-tag tag-chip${active ? ' active' : ''}" data-tag="${escapeHtml(id)}" aria-pressed="${active}" style="--tag-dot: var(--color-${color})">
+      <span class="tag-dot" aria-hidden="true"></span>
       <span class="tag-drawer-chip-name">${escapeHtml(name)}</span>
       ${countHtml}
-      <span class="tag-drawer-check ${active ? '' : 'hidden'}"><span class="iconify" data-icon="lucide:check"></span></span>
     </button>`;
   };
 
   chipsEl.innerHTML =
     selected.map(id => chip(id, { active: true })).join('') +
-    unselected.map(t => chip(t.id, { count: t.count })).join('');
+    unselected.map(t => chip(t.id)).join('');
 
   clearBtn.classList.toggle('hidden', selected.length === 0);
 
@@ -14046,6 +14050,149 @@ html:is([data-theme="dark"],[data-theme="halloween"]) .sc-card{ background:rgba(
   #mainScroll#mainScroll .file-search-panel,
   #mainScroll#mainScroll .fs-results .fs-item{ animation:none!important;transition:none!important; }
   #mainScroll#mainScroll .fs-results .fs-item{ opacity:1!important;transform:none!important; }
+}
+</style>
+<style id="tag-drawer-badge-buttons">
+/* ============================================================
+   标签抽屉：一行一个索引行 → 自动换行的「Badge in a button」
+   放在文件最后，用 #tagBar 双 id 权重压过前面所有直角化 / 扁平化覆盖。
+   只改视觉，data-tag / toggleTag / AND 组合筛选逻辑完全不动。
+   ============================================================ */
+#tagBar#tagBar .tag-drawer-list{
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:wrap!important;
+  align-content:flex-start!important;
+  gap:8px!important;
+  margin:0!important;
+  padding:0!important;
+}
+#tagBar#tagBar .tag-drawer-list .tag-chip{
+  --tag-dot:var(--sp-accent);
+  box-sizing:border-box;
+  position:relative;
+  display:inline-flex!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:6px!important;
+  width:auto!important;
+  max-width:100%;
+  min-width:0;
+  height:34px!important;
+  min-height:34px!important;
+  margin:0!important;
+  padding:0 7px 0 9px!important;
+  appearance:none!important;
+  border:1px solid var(--sp-line)!important;
+  border-radius:999px!important;
+  background:color-mix(in srgb,var(--sp-ink) 5%,transparent)!important;
+  box-shadow:none!important;
+  transform:none!important;
+  color:var(--sp-ink)!important;
+  -webkit-text-fill-color:var(--sp-ink)!important;
+  font-family:var(--font-family)!important;
+  font-size:12px!important;
+  font-weight:600!important;
+  line-height:1!important;
+  letter-spacing:0!important;
+  text-align:left!important;
+  text-shadow:none!important;
+  white-space:nowrap!important;
+  cursor:var(--cursor-pointer)!important;
+  transition:background .16s ease,border-color .16s ease,color .16s ease!important;
+}
+#tagBar#tagBar .tag-drawer-list .tag-chip:hover{
+  padding:0 7px 0 9px!important;
+  border-color:color-mix(in srgb,var(--tag-dot) 55%,var(--sp-line))!important;
+  background:var(--sp-soft)!important;
+  color:var(--sp-ink)!important;
+  -webkit-text-fill-color:var(--sp-ink)!important;
+  box-shadow:none!important;
+  transform:none!important;
+}
+#tagBar#tagBar .tag-drawer-list .tag-chip:active{ transform:scale(.97)!important; }
+#tagBar#tagBar .tag-drawer-list .tag-chip:focus-visible{
+  outline:2px solid var(--tag-dot)!important;
+  outline-offset:2px!important;
+}
+#tagBar#tagBar .tag-drawer-list .tag-chip.active{
+  border-color:color-mix(in srgb,var(--tag-dot) 68%,var(--sp-line))!important;
+  background:color-mix(in srgb,var(--tag-dot) 16%,var(--sp-panel))!important;
+  color:var(--sp-ink)!important;
+  -webkit-text-fill-color:var(--sp-ink)!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tag-dot) 26%,transparent)!important;
+}
+#tagBar#tagBar .tag-drawer-list .tag-dot{
+  flex:0 0 auto!important;
+  width:6px!important;
+  height:6px!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:50%!important;
+  background:var(--tag-dot)!important;
+  box-shadow:none!important;
+  opacity:1!important;
+}
+#tagBar#tagBar .tag-drawer-list .tag-drawer-chip-name{
+  flex:0 1 auto!important;
+  min-width:0!important;
+  max-width:112px!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  white-space:nowrap!important;
+  color:inherit!important;
+  -webkit-text-fill-color:inherit!important;
+  font-family:inherit!important;
+  font-size:12px!important;
+  font-weight:600!important;
+  line-height:1!important;
+  letter-spacing:0!important;
+}
+#tagBar#tagBar .tag-drawer-list .tag-count{
+  box-sizing:border-box;
+  display:inline-flex!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:center!important;
+  min-width:22px!important;
+  height:20px!important;
+  margin:0!important;
+  padding:0 5px!important;
+  appearance:none!important;
+  border:1px solid color-mix(in srgb,var(--tag-dot) 32%,transparent)!important;
+  border-radius:999px!important;
+  background:color-mix(in srgb,var(--tag-dot) 18%,transparent)!important;
+  box-shadow:none!important;
+  color:var(--tag-dot)!important;
+  -webkit-text-fill-color:var(--tag-dot)!important;
+  font-family:var(--font-num,var(--font-family))!important;
+  font-size:11px!important;
+  font-weight:700!important;
+  line-height:1!important;
+  letter-spacing:0!important;
+  opacity:1!important;
+}
+#tagBar#tagBar .tag-drawer-list .tag-chip.active .tag-count{
+  border-color:transparent!important;
+  background:var(--tag-dot)!important;
+  color:var(--color-neutral-content)!important;
+  -webkit-text-fill-color:var(--color-neutral-content)!important;
+}
+html:is([data-theme="dark"],[data-theme="halloween"]) #tagBar#tagBar .tag-drawer-list .tag-chip.active .tag-count{
+  color:var(--sp-on-ink)!important;
+  -webkit-text-fill-color:var(--sp-on-ink)!important;
+}
+@media (max-width:640px){
+  #tagBar#tagBar .tag-drawer-list{ gap:7px!important; }
+  #tagBar#tagBar .tag-drawer-list .tag-chip{
+    height:32px!important;min-height:32px!important;
+    padding:0 6px 0 8px!important;gap:5px!important;
+    font-size:11.5px!important;
+  }
+  #tagBar#tagBar .tag-drawer-list .tag-chip:hover{ padding:0 6px 0 8px!important; }
+  #tagBar#tagBar .tag-drawer-list .tag-drawer-chip-name{ max-width:96px!important;font-size:11.5px!important; }
 }
 </style>
 
