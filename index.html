@@ -1833,19 +1833,38 @@ function parseContent(raw) {
     ? cards.map((c, i) => `\u0000SCPLACE${i}\u0000`).join('\n\n')
     : text2;
 
+  // 句中标题记号：markdown 的 ATX 标题（#### 文字）只在行首才被识别，
+  // 句中写的 "……英语语境里的 #### victim signalling，" 会被当普通文本原样输出。
+  // 这里在渲染前把「句中」的 #{2,6} 记号抽成占位符，渲染后回填成 inline 波浪线 span，
+  // 这样波浪线词能紧跟前文、不另起一行；行首标题保持原样交给 marked，行为不变。
+  const inlineHeadings = [];
+  const preparedText = renderText.split('\n').map(line => {
+    if (/^[ \t]{0,3}#{1,6}\s/.test(line)) return line; // 行首 ATX 标题：交给 marked
+    return line.replace(/(#{2,6})[ \t]+([^\n，。！？；：,.!?;:]+)/g, (m, _h, body) => {
+      const t = body.trim();
+      if (!t) return m;
+      const token = `\u0000IH${inlineHeadings.length}\u0000`;
+      inlineHeadings.push(escapeHtml(t));
+      return token;
+    });
+  }).join('\n');
+
   let html;
   if (window.marked && typeof marked.parse === 'function') {
     try {
-      html = marked.parse(renderText, { gfm: true, breaks: true, extendedAutolinks: true });
+      html = marked.parse(preparedText, { gfm: true, breaks: true, extendedAutolinks: true });
     } catch {
-      html = escapeHtml(renderText).replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>');
+      html = escapeHtml(preparedText).replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>');
     }
   } else {
-    html = escapeHtml(renderText)
+    html = escapeHtml(preparedText)
       .replace(/(https?:\/\/[^\s&lt;&gt;"']+)/g, '<a href="$1">$1</a>')
       .replace(/\n{2,}/g, '<br><br>')
       .replace(/\n/g, '<br>');
   }
+
+  // 回填句中标题占位符为 inline 波浪线 span（沿用 h4 的波浪线装饰）
+  html = html.replace(/\u0000IH(\d+)\u0000/g, (_m, i) => `<span class="memo-inline-heading">${inlineHeadings[+i]}</span>`);
 
   // 正文里的所有链接统一在新标签页打开
   html = html.replace(/<a\s+/gi, '<a target="_blank" rel="noopener noreferrer" ');
@@ -14213,6 +14232,17 @@ html:is([data-theme="dark"],[data-theme="halloween"]) #tagBar#tagBar .tag-drawer
 #tagBar#tagBar .tag-drawer-body{ padding-top:8px!important; }
 @media (max-width:1023px){
   #tagBar#tagBar .tag-drawer-head{ padding:10px 16px!important; }
+}
+</style>
+<!-- 句中 markdown 标题记号（#### 文字写在正文中间）预处理后回填的 inline 波浪线：跟 h4 同款装饰 -->
+<style id="memo-inline-heading">
+:is(#content#content, #mainScroll#mainScroll) .memo-text .memo-inline-heading {
+  text-decoration: underline wavy rgba(193, 169, 121, .5) !important;
+  text-decoration-thickness: 1.5px !important;
+  text-underline-offset: 5px !important;
+}
+html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-text .memo-inline-heading {
+  text-decoration-color: rgba(140, 118, 80, .55) !important;
 }
 </style>
 
