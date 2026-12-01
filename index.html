@@ -1835,16 +1835,17 @@ function parseContent(raw) {
 
   // 句中标题记号：markdown 的 ATX 标题（#### 文字）只在行首才被识别，
   // 句中写的 "……英语语境里的 #### victim signalling，" 会被当普通文本原样输出。
-  // 这里在渲染前把「句中」的 #{2,6} 记号抽成占位符，渲染后回填成 inline 波浪线 span，
-  // 这样波浪线词能紧跟前文、不另起一行；行首标题保持原样交给 marked，行为不变。
+  // 这里在渲染前把「句中」的 #{2,6} 记号抽成占位符，渲染后按级别回填成 inline span：
+  //   ## → 荧光笔(lv-2)、### → 下划线(lv-3)、#### 及以上 → 波浪线(lv-4)；单个 # 不处理。
+  // 行首标题保持原样交给 marked，行为不变。
   const inlineHeadings = [];
   const preparedText = renderText.split('\n').map(line => {
     if (/^[ \t]{0,3}#{1,6}\s/.test(line)) return line; // 行首 ATX 标题：交给 marked
-    return line.replace(/(#{2,6})[ \t]+([^\n，。！？；：,.!?;:]+)/g, (m, _h, body) => {
+    return line.replace(/(#{2,6})[ \t]+([^\n，。！？；：,.!?;:]+)/g, (m, hashes, body) => {
       const t = body.trim();
       if (!t) return m;
       const token = `\u0000IH${inlineHeadings.length}\u0000`;
-      inlineHeadings.push(escapeHtml(t));
+      inlineHeadings.push({ text: escapeHtml(t), level: Math.min(hashes.length, 4) });
       return token;
     });
   }).join('\n');
@@ -1863,8 +1864,11 @@ function parseContent(raw) {
       .replace(/\n/g, '<br>');
   }
 
-  // 回填句中标题占位符为 inline 波浪线 span（沿用 h4 的波浪线装饰）
-  html = html.replace(/\u0000IH(\d+)\u0000/g, (_m, i) => `<span class="memo-inline-heading">${inlineHeadings[+i]}</span>`);
+  // 回填句中标题占位符为 inline span，按 ##/###/#### 级别走不同装饰
+  html = html.replace(/\u0000IH(\d+)\u0000/g, (_m, i) => {
+    const h = inlineHeadings[+i];
+    return `<span class="memo-inline-heading ih-lv${h.level}">${h.text}</span>`;
+  });
 
   // 正文里的所有链接统一在新标签页打开
   html = html.replace(/<a\s+/gi, '<a target="_blank" rel="noopener noreferrer" ');
@@ -14234,14 +14238,47 @@ html:is([data-theme="dark"],[data-theme="halloween"]) #tagBar#tagBar .tag-drawer
   #tagBar#tagBar .tag-drawer-head{ padding:10px 16px!important; }
 }
 </style>
-<!-- 句中 markdown 标题记号（#### 文字写在正文中间）预处理后回填的 inline 波浪线：跟 h4 同款装饰 -->
+<!-- 句中 markdown 标题记号（## 荧光笔 / ### 下划线 / #### 波浪线）预处理后回填的 inline 装饰；
+     荧光笔同时把单独一行的 ## 标题从旧水彩笔改成实心高亮 -->
 <style id="memo-inline-heading">
-:is(#content#content, #mainScroll#mainScroll) .memo-text .memo-inline-heading {
+/* 荧光笔：实心琥珀底 + 深色字，深浅主题都清晰（句中 ## 与行首 ## 标题共用） */
+:is(#content#content, #mainScroll#mainScroll) .memo-text .memo-inline-heading.ih-lv2,
+:is(#content#content, #mainScroll#mainScroll) .memo-text h2 {
+  background: rgba(236, 196, 110, .94) !important;
+  color: #2b2118 !important;
+  padding: .05em .22em !important;
+  border-radius: 3px !important;
+  -webkit-box-decoration-break: clone !important;
+  box-decoration-break: clone !important;
+  text-decoration: none !important;
+}
+/* 行首 h2 的文字色要压过主题层 :is(#mainScroll#mainScroll #content#content,...) :is(h1..h4) 的 4-id 规则 */
+:is(#mainScroll#mainScroll #content#content, .fullpop-body) .memo-text h2 { color: #2b2118 !important; }
+html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-text .memo-inline-heading.ih-lv2,
+html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-text h2 {
+  background: rgba(214, 168, 74, .92) !important;
+}
+html[data-theme="light"] :is(#mainScroll#mainScroll #content#content, .fullpop-body) .memo-text h2 { color: #2b2118 !important; }
+/* 关掉 h2 旧水彩笔伪元素，避免叠在实心底上发灰 */
+:is(#content#content, #mainScroll#mainScroll) .memo-text h2::before,
+:is(#content#content, #mainScroll#mainScroll) .memo-text h2::after { display: none !important; }
+/* 下划线：### */
+:is(#content#content, #mainScroll#mainScroll) .memo-text .memo-inline-heading.ih-lv3 {
+  text-decoration: underline !important;
+  text-decoration-color: rgba(193, 169, 121, .85) !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 5px !important;
+}
+html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-text .memo-inline-heading.ih-lv3 {
+  text-decoration-color: rgba(116, 91, 51, .8) !important;
+}
+/* 波浪线：#### */
+:is(#content#content, #mainScroll#mainScroll) .memo-text .memo-inline-heading.ih-lv4 {
   text-decoration: underline wavy rgba(193, 169, 121, .5) !important;
   text-decoration-thickness: 1.5px !important;
   text-underline-offset: 5px !important;
 }
-html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-text .memo-inline-heading {
+html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-text .memo-inline-heading.ih-lv4 {
   text-decoration-color: rgba(140, 118, 80, .55) !important;
 }
 </style>
