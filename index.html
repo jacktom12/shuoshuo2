@@ -4672,10 +4672,11 @@ function closeFullPop() {
 }
 
 document.getElementById('popClose').addEventListener('click', closeFullPop);
-popOverlay.addEventListener('click', closeFullPop);
+// 口令面板里在管理区点来点去，误触遮罩关掉会丢上下文：这一页只认右上角关闭键
+popOverlay.addEventListener('click', () => { if (popKind !== 'passcode') closeFullPop(); });
 popBody.addEventListener('scroll', savePopScroll, { passive: true });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && popKind) closeFullPop();
+  if (e.key === 'Escape' && popKind && popKind !== 'passcode') closeFullPop();
 });
 
 /* ============================================================
@@ -4885,7 +4886,10 @@ function renderPcShortCreated(item) {
 function renderPcList() {
   const box = contentEl.querySelector('#pcList');
   if (!box) return;
-  if (!pcCache.length) { box.innerHTML = '<div class="pc-empty">还没有口令，先生成一条。</div>'; return; }
+  if (!pcCache.length) {
+    box.innerHTML = `<div class="pc-empty">${pcAdminLocked() ? '输入管理密钥后可查看与操作。' : '还没有口令，先生成一条。'}</div>`;
+    return;
+  }
   box.innerHTML = pcCache.map(it => `
     <div class="pc-item" data-code="${escapeHtml(it.code)}">
       <div class="pc-item-main">
@@ -4943,7 +4947,19 @@ function renderPcList() {
   };
 }
 
+const pcAdminLocked = () => !USE_MOCK && !pcToken;
+function pcSyncAdminLock() {
+  const locked = pcAdminLocked();
+  ['#pcCreateBtn', '#pcRefreshBtn', '#pcShortenBtn'].forEach(s => {
+    const b = contentEl.querySelector(s);
+    if (b) b.disabled = locked;
+  });
+  const hint = contentEl.querySelector('#pcLockHint');
+  if (hint) hint.style.display = locked ? '' : 'none';
+}
+
 async function refreshPcList() {
+  if (pcAdminLocked()) { pcCache = []; renderPcList(); return; }
   try {
     const json = await pcRequest('GET', { view: 'list' });
     pcCache = Array.isArray(json.data) ? json.data : [];
@@ -4997,20 +5013,21 @@ function loadPasscodeView() {
         </button>
         <div class="pc-admin-body" id="pcAdminBody" style="display:none">
           <label class="pc-field"><span>管理密钥</span><input class="pc-input" id="pcTokenInput" type="password" autocomplete="off" placeholder="${USE_MOCK ? '本地模式无需填写' : 'Worker 的 PASSCODE_ADMIN_TOKEN'}"/></label>
+          <div class="pc-tip" id="pcLockHint" ${pcAdminLocked() ? '' : 'style="display:none"'}>管理操作由服务端密钥校验。未填密钥时生成、缩短、列表均不可用；填对后自动解锁。</div>
           <label class="pc-field"><span>资源链接（PC 打开）</span><input class="pc-input" id="pcUrlInput" type="text" autocomplete="off" placeholder="https://pan.quark.cn/s/…"/></label>
           <label class="pc-field"><span>手机链接（可选，默认同上）</span><input class="pc-input" id="pcMobileUrlInput" type="text" autocomplete="off" placeholder="手机端要打开的链接，留空则用上面的"/></label>
           <label class="pc-field"><span>备注名</span><input class="pc-input" id="pcTitleInput" type="text" autocomplete="off" placeholder="给这条口令起个名字"/></label>
           <div class="pc-admin-actions">
-            <button class="pc-btn pc-btn-main" id="pcCreateBtn" type="button">生成 10 字口令</button>
+            <button class="pc-btn pc-btn-main" id="pcCreateBtn" type="button" ${pcAdminLocked() ? 'disabled' : ''}>生成 10 字口令</button>
             <button class="pc-btn" id="pcCancelEditBtn" type="button" style="display:none">取消编辑</button>
           </div>
           <div id="pcCreated"></div>
-          <div class="pc-list-head"><span>已生成口令</span><button class="pc-btn" id="pcRefreshBtn" type="button">刷新列表</button></div>
+          <div class="pc-list-head"><span>已生成口令</span><button class="pc-btn" id="pcRefreshBtn" type="button" ${pcAdminLocked() ? 'disabled' : ''}>刷新列表</button></div>
           <div id="pcList"></div>
           <div class="pc-list-head"><span>任意网址短链</span></div>
           <div class="pc-row">
             <input class="pc-input" id="pcAnyUrlInput" type="text" autocomplete="off" placeholder="粘贴任意 https:// 网址"/>
-            <button class="pc-btn" id="pcShortenBtn" type="button">生成短链</button>
+            <button class="pc-btn" id="pcShortenBtn" type="button" ${pcAdminLocked() ? 'disabled' : ''}>生成短链</button>
           </div>
           <div id="pcShortCreated"></div>
           <div class="pc-tip">前缀为 <code>${location.hostname === PROD_HOST || location.hostname === 'www.' + PROD_HOST ? location.origin : 'https://note.199105.xyz'}/s/…</code>。本地模式只预览不跳转；线上需在 Cloudflare 给 Worker 绑 <code>note.199105.xyz/s/*</code> 路由。</div>
@@ -5038,11 +5055,15 @@ function loadPasscodeView() {
   tokenInput.oninput = () => {
     pcToken = tokenInput.value.trim();
     sessionStorage.setItem('pc-admin-token', pcToken);
+    pcSyncAdminLock();
+    if (!pcAdminLocked()) refreshPcList();
   };
+  pcSyncAdminLock();
 
   const createBtn = contentEl.querySelector('#pcCreateBtn');
   const cancelBtn = contentEl.querySelector('#pcCancelEditBtn');
   createBtn.onclick = async () => {
+    if (pcAdminLocked()) { wcToast('请先输入管理密钥'); return; }
     const url = contentEl.querySelector('#pcUrlInput').value.trim();
     if (!/^https?:\/\//i.test(url)) { wcToast('请填写 http(s) 开头的资源链接'); return; }
     const payload = {
@@ -5062,7 +5083,7 @@ function loadPasscodeView() {
       await refreshPcList();
       wcToast('口令已生成并绑定链接');
     } catch (e) { wcToast(`操作失败：${e.message}`); }
-    finally { createBtn.disabled = false; }
+    finally { createBtn.disabled = pcAdminLocked(); }
   };
   cancelBtn.onclick = () => {
     pcEditingCode = '';
@@ -5073,6 +5094,7 @@ function loadPasscodeView() {
   };
   contentEl.querySelector('#pcRefreshBtn').onclick = refreshPcList;
   contentEl.querySelector('#pcShortenBtn').onclick = async () => {
+    if (pcAdminLocked()) { wcToast('请先输入管理密钥'); return; }
     const btn = contentEl.querySelector('#pcShortenBtn');
     const url = contentEl.querySelector('#pcAnyUrlInput').value.trim();
     if (!/^https?:\/\//i.test(url)) { wcToast('请填写 http(s) 开头的网址'); return; }
@@ -5082,7 +5104,7 @@ function loadPasscodeView() {
       renderPcShortCreated(res);
       wcToast('短链已生成');
     } catch (e) { wcToast(`生成失败：${e.message}`); }
-    finally { btn.disabled = false; btn.textContent = '生成短链'; }
+    finally { btn.disabled = pcAdminLocked(); btn.textContent = '生成短链'; }
   };
 }
 
@@ -14722,6 +14744,8 @@ html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-tex
 }
 </style>
 <style id="passcode-panel">
+/* 弹窗层级 10001，原 toast 只有 95，会被面板盖住；统一抬到最上层 */
+.wc-toast{ z-index:10030 !important; }
 /* 口令面板：全屏弹窗在 #mainScroll 外，用 2 个 id 压住全局直角化与按钮皮肤 */
 #popPanel#popPanel .pc-view{ max-width:820px; margin:0 auto; display:flex; flex-direction:column; gap:14px; color:var(--sp-ink); }
 #popPanel#popPanel .pc-lead{ display:flex; align-items:center; gap:11px; padding:8px 4px 2px; }
