@@ -1430,6 +1430,25 @@ html:is([data-theme="dark"],[data-theme="halloween"]){--home-paper:#211b29;--hom
 <button aria-label="上一张（循环）" class="imgbox-cycle imgbox-cycle-prev" hidden id="imgBoxCyclePrev" type="button"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg></button>
 <button aria-label="下一张（循环）" class="imgbox-cycle imgbox-cycle-next" hidden id="imgBoxCycleNext" type="button"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6 6 6-6 6"/></svg></button>
 </div>
+<!-- ============ 口令编辑弹窗：独立于口令面板，保存提示浮在上层 ============ -->
+<div class="pc-edit-overlay" id="pcEditOverlay"></div>
+<div aria-label="编辑口令" aria-modal="true" class="pc-edit-modal" id="pcEditModal" role="dialog">
+  <header class="pc-edit-head">
+    <span class="iconify" data-icon="lucide:pencil"></span>
+    <b>编辑口令</b>
+    <code class="pc-edit-code" id="pcEditCode"></code>
+    <button aria-label="关闭编辑" class="pc-edit-close" id="pcEditClose" type="button"><span class="iconify" data-icon="lucide:x"></span></button>
+  </header>
+  <div class="pc-edit-body">
+    <label class="pc-field"><span>资源链接（PC 打开）</span><input class="pc-input" id="pcEditUrl" type="text" autocomplete="off"/></label>
+    <label class="pc-field"><span>手机链接（可选，默认同上）</span><input class="pc-input" id="pcEditMobile" type="text" autocomplete="off"/></label>
+    <label class="pc-field"><span>备注名</span><input class="pc-input" id="pcEditTitle" type="text" autocomplete="off"/></label>
+  </div>
+  <footer class="pc-edit-foot">
+    <button class="pc-btn" id="pcEditCancel" type="button">取消</button>
+    <button class="pc-btn pc-btn-main" id="pcEditSave" type="button">保存修改</button>
+  </footer>
+</div>
 <script>
 /* ============================================================
    配置 & 环境检测
@@ -4689,7 +4708,9 @@ document.addEventListener('keydown', e => {
 const PC_MOCK_KEY = 'mock-passcodes';
 const PC_POOL = [...new Set(('的一是在不了有和人这中大为上个国我以要他时来用们生到作地于出就分对成会可主发年动同工也能下过子说产种面而方后多定行学法所民得经十三之进着等部度家电力里如水化高自二理起小物现实加量都两体制机当使点从业本去把性好应开它合还因由其些然前外天政四日那社义事平形相全表间样与关各重新线内数正心反你明看原又么利比或但质气第向道命此变条只没结解问意建月公无系军很情者最立代想已通并提直题党程展五果料象员革位入常文总次品式活设及管特件长求老头基资边流路级少图山统接知较将组见计别她手角期根论运农指几九区强放决西被干做必战先回则任取据处队南给色光门即保治北造百规热领七海口东导器压志世金增争济阶油思术极交受联什认六共权收证改清己美再采转更单风切打白教速花带安场身车例真务具万每目至达走积示议声报斗完类八离华名确才科张信马节话米整空元况今集温传土许步群广石记需段研界拉林律叫且究观越织装影算低持音众书布复容儿须际商非验连断深难近矿千周委素技备半办青省列习响约支般史感劳便团往酸历市克何除消构府称太准精值号率族维划选标写存候毛亲快效斯院查江型眼王按格养易置派层片始却专状育厂京识适属圆包火住调满县局照参红细引听该铁价严龙飞').split(''))];
 let pcToken = sessionStorage.getItem('pc-admin-token') || '';
-let pcEditingCode = '';
+let pcTokenVerified = USE_MOCK || sessionStorage.getItem('pc-admin-token-verified') === (pcToken || '__none__');
+let pcVerifySeq = 0;
+let pcVerifyTimer = null;
 let pcCache = [];
 let pcLastResult = null;
 
@@ -4920,26 +4941,11 @@ function renderPcList() {
       return pcCopy(item.shortUrl, '短链已复制', btn);
     }
     if (act === 'copy-link') return pcCopy(pcShareUrl(code), '长链已复制', btn);
-    if (act === 'edit') {
-      contentEl.querySelector('#pcUrlInput').value = item.url || '';
-      contentEl.querySelector('#pcMobileUrlInput').value = item.mobileUrl && item.mobileUrl !== item.url ? item.mobileUrl : '';
-      contentEl.querySelector('#pcTitleInput').value = item.title || '';
-      pcEditingCode = code;
-      contentEl.querySelector('#pcCreateBtn').textContent = '保存修改';
-      contentEl.querySelector('#pcCancelEditBtn').style.display = '';
-      contentEl.querySelector('#pcCreated').innerHTML = '';
-      contentEl.querySelector('#pcAdminBody').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      wcToast('填好字段后点「保存修改」');
-      return;
-    }
+    if (act === 'edit') { pcOpenEdit(code); return; }
     if (act === 'delete') {
       if (!confirm(`删除口令「${code}」？删除后无法恢复。`)) return;
       try {
         await pcRequest('POST', {}, { action: 'delete', code });
-        if (pcEditingCode === code) {
-          pcEditingCode = '';
-          contentEl.querySelector('#pcCreateBtn').textContent = '生成 10 字口令';
-        }
         await refreshPcList();
         wcToast('已删除');
       } catch (err) { wcToast(`删除失败：${err.message}`); }
@@ -4947,16 +4953,87 @@ function renderPcList() {
   };
 }
 
-const pcAdminLocked = () => !USE_MOCK && !pcToken;
+const pcAdminLocked = () => !USE_MOCK && !pcTokenVerified;
 function pcSyncAdminLock() {
   const locked = pcAdminLocked();
   ['#pcCreateBtn', '#pcRefreshBtn', '#pcShortenBtn'].forEach(s => {
     const b = contentEl.querySelector(s);
     if (b) b.disabled = locked;
   });
+  const tokenInput = document.getElementById('pcTokenInput');
+  if (tokenInput) tokenInput.readOnly = !USE_MOCK && pcTokenVerified;
   const hint = contentEl.querySelector('#pcLockHint');
-  if (hint) hint.style.display = locked ? '' : 'none';
+  if (hint) {
+    hint.style.display = (USE_MOCK || pcTokenVerified) ? 'none' : '';
+    hint.textContent = pcTokenVerified ? '密钥已验证，本次会话内锁定。' : '管理操作由服务端密钥校验。输入正确密钥后自动解锁。';
+  }
 }
+async function pcVerifyToken() {
+  if (USE_MOCK) { pcTokenVerified = true; pcSyncAdminLock(); return; }
+  if (!pcToken) { pcTokenVerified = false; pcSyncAdminLock(); return; }
+  const seq = ++pcVerifySeq;
+  try {
+    const json = await pcRequest('GET', { view: 'list' });
+    if (seq !== pcVerifySeq) return;
+    pcTokenVerified = true;
+    sessionStorage.setItem('pc-admin-token-verified', pcToken);
+    pcCache = Array.isArray(json.data) ? json.data : [];
+    renderPcList();
+    wcToast('管理密钥验证通过');
+  } catch (e) {
+    if (seq !== pcVerifySeq) return;
+    pcTokenVerified = false;
+    sessionStorage.removeItem('pc-admin-token-verified');
+    wcToast('管理密钥不正确');
+  }
+  pcSyncAdminLock();
+}
+function pcScheduleVerify() {
+  clearTimeout(pcVerifyTimer);
+  pcVerifyTimer = setTimeout(pcVerifyToken, 450);
+}
+
+function pcOpenEdit(code) {
+  const item = pcCache.find(x => x.code === code);
+  if (!item) return;
+  document.getElementById('pcEditCode').textContent = code;
+  document.getElementById('pcEditUrl').value = item.url || '';
+  document.getElementById('pcEditMobile').value = item.mobileUrl && item.mobileUrl !== item.url ? item.mobileUrl : '';
+  document.getElementById('pcEditTitle').value = item.title || '';
+  document.getElementById('pcEditOverlay').classList.add('open');
+  document.getElementById('pcEditModal').classList.add('open');
+}
+function pcCloseEdit() {
+  document.getElementById('pcEditOverlay').classList.remove('open');
+  document.getElementById('pcEditModal').classList.remove('open');
+}
+async function pcSaveEdit() {
+  const code = document.getElementById('pcEditCode').textContent.trim();
+  const url = document.getElementById('pcEditUrl').value.trim();
+  if (!/^https?:\/\//i.test(url)) { wcToast('请填写 http(s) 开头的资源链接'); return; }
+  const btn = document.getElementById('pcEditSave');
+  btn.disabled = true; btn.textContent = '保存中…';
+  try {
+    await pcRequest('POST', {}, {
+      action: 'bind', code, url,
+      mobileUrl: document.getElementById('pcEditMobile').value.trim(),
+      title: document.getElementById('pcEditTitle').value.trim(),
+    });
+    pcCloseEdit();
+    await refreshPcList();
+    wcToast('修改已保存');
+  } catch (e) { wcToast(`保存失败：${e.message}`); }
+  finally { btn.disabled = false; btn.textContent = '保存修改'; }
+}
+(function initPcEditModal() {
+  document.getElementById('pcEditClose').onclick = pcCloseEdit;
+  document.getElementById('pcEditCancel').onclick = pcCloseEdit;
+  document.getElementById('pcEditSave').onclick = pcSaveEdit;
+  document.getElementById('pcEditOverlay').onclick = pcCloseEdit;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('pcEditModal').classList.contains('open')) pcCloseEdit();
+  });
+})();
 
 async function refreshPcList() {
   if (pcAdminLocked()) { pcCache = []; renderPcList(); return; }
@@ -5018,7 +5095,6 @@ function loadPasscodeView() {
           <label class="pc-field"><span>备注名</span><input class="pc-input" id="pcTitleInput" type="text" autocomplete="off" placeholder="给这条口令起个名字"/></label>
           <div class="pc-admin-actions">
             <button class="pc-btn pc-btn-main" id="pcCreateBtn" type="button" ${pcAdminLocked() ? 'disabled' : ''}>生成 10 字口令</button>
-            <button class="pc-btn" id="pcCancelEditBtn" type="button" style="display:none">取消编辑</button>
           </div>
           <div id="pcCreated"></div>
           <div class="pc-list-head"><span>已生成口令</span><button class="pc-btn" id="pcRefreshBtn" type="button" ${pcAdminLocked() ? 'disabled' : ''}>刷新列表</button></div>
@@ -5053,42 +5129,32 @@ function loadPasscodeView() {
   tokenInput.oninput = () => {
     pcToken = tokenInput.value.trim();
     sessionStorage.setItem('pc-admin-token', pcToken);
+    pcTokenVerified = false;
+    sessionStorage.removeItem('pc-admin-token-verified');
     pcSyncAdminLock();
-    if (!pcAdminLocked()) refreshPcList();
+    pcScheduleVerify();
   };
+  tokenInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pcVerifyToken(); } });
   pcSyncAdminLock();
+  if (pcTokenVerified && !USE_MOCK) refreshPcList();
 
   const createBtn = contentEl.querySelector('#pcCreateBtn');
-  const cancelBtn = contentEl.querySelector('#pcCancelEditBtn');
   createBtn.onclick = async () => {
-    if (pcAdminLocked()) { wcToast('请先输入管理密钥'); return; }
+    if (pcAdminLocked()) { wcToast('请先输入正确的管理密钥'); return; }
     const url = contentEl.querySelector('#pcUrlInput').value.trim();
     if (!/^https?:\/\//i.test(url)) { wcToast('请填写 http(s) 开头的资源链接'); return; }
-    const payload = {
-      action: pcEditingCode ? 'bind' : 'create',
-      url,
-      mobileUrl: contentEl.querySelector('#pcMobileUrlInput').value.trim(),
-      title: contentEl.querySelector('#pcTitleInput').value.trim(),
-    };
-    if (pcEditingCode) payload.code = pcEditingCode;
     createBtn.disabled = true; createBtn.textContent = '处理中…';
     try {
-      const res = await pcRequest('POST', {}, payload);
-      pcEditingCode = '';
-      createBtn.textContent = '生成 10 字口令';
-      cancelBtn.style.display = 'none';
+      const res = await pcRequest('POST', {}, {
+        action: 'create', url,
+        mobileUrl: contentEl.querySelector('#pcMobileUrlInput').value.trim(),
+        title: contentEl.querySelector('#pcTitleInput').value.trim(),
+      });
       renderPcCreated(res);
       await refreshPcList();
       wcToast('口令已生成并绑定链接');
     } catch (e) { wcToast(`操作失败：${e.message}`); }
-    finally { createBtn.disabled = pcAdminLocked(); }
-  };
-  cancelBtn.onclick = () => {
-    pcEditingCode = '';
-    createBtn.textContent = '生成 10 字口令';
-    cancelBtn.style.display = 'none';
-    contentEl.querySelector('#pcCreated').innerHTML = '';
-    ['#pcUrlInput', '#pcMobileUrlInput', '#pcTitleInput'].forEach(s => { contentEl.querySelector(s).value = ''; });
+    finally { createBtn.textContent = '生成 10 字口令'; createBtn.disabled = pcAdminLocked(); }
   };
   contentEl.querySelector('#pcRefreshBtn').onclick = refreshPcList;
   contentEl.querySelector('#pcShortenBtn').onclick = async () => {
@@ -14814,6 +14880,28 @@ html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-tex
   #popPanel#popPanel .pc-item{ align-items:flex-start; }
   #popPanel#popPanel #popBody#popBody .pc-icon-btn{ width:28px; height:28px; }
 }
+/* 已生成口令：独立卡片，和上面的填写表单分开 */
+#popPanel#popPanel #popBody#popBody .pc-item{
+  background:var(--sp-panel);border:1px solid var(--sp-line);border-radius:10px !important;
+  padding:12px;margin:8px 0;box-shadow:0 2px 10px rgba(0,0,0,.05);
+}
+#popPanel#popPanel .pc-input[readonly]{ opacity:.72;cursor:default; }
+/* 编辑弹窗：层级低于 toast(10030)，保证「修改已保存」浮在上面 */
+.pc-edit-overlay{position:fixed;inset:0;z-index:10020;background:rgba(12,8,20,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .2s ease}
+.pc-edit-overlay.open{opacity:1;pointer-events:auto}
+.pc-edit-modal{position:fixed;z-index:10021;top:50%;left:50%;transform:translate(-50%,-46%) scale(.98);width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;background:var(--sp-panel);border:1px solid var(--sp-line);border-radius:14px !important;box-shadow:0 20px 60px rgba(0,0,0,.45);color:var(--sp-ink);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+.pc-edit-modal.open{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+.pc-edit-head{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--sp-line);font-size:.92rem}
+.pc-edit-head .iconify{color:var(--sp-accent);font-size:17px}
+.pc-edit-code{font-size:.7rem;color:var(--sp-muted);word-break:break-all;max-width:190px}
+.pc-edit-close{margin-left:auto;width:28px;height:28px;display:grid;place-items:center;background:transparent !important;border:0 !important;color:var(--sp-muted) !important;cursor:pointer;border-radius:8px !important}
+.pc-edit-body{display:flex;flex-direction:column;gap:10px;padding:16px}
+.pc-edit-foot{display:flex;justify-content:flex-end;gap:8px;padding:0 16px 16px}
+#pcEditModal#pcEditModal .pc-field{display:flex;flex-direction:column;gap:5px;font-size:.78rem;color:var(--sp-muted)}
+#pcEditModal#pcEditModal .pc-input{appearance:none;border:1px solid var(--sp-line) !important;border-radius:10px !important;background:var(--sp-bg) !important;color:var(--sp-ink) !important;padding:10px 12px;font-size:.88rem;outline:none}
+#pcEditModal#pcEditModal .pc-btn{appearance:none;border:1px solid var(--sp-line) !important;border-radius:10px !important;background:var(--sp-soft) !important;color:var(--sp-ink) !important;padding:9px 14px;font-size:.85rem;font-weight:600;cursor:pointer}
+#pcEditModal#pcEditModal .pc-btn-main{background:var(--sp-accent) !important;color:var(--sp-on-ink) !important;border-color:transparent !important}
+#pcEditModal#pcEditModal .pc-btn:disabled{opacity:.5;cursor:not-allowed}
 </style>
 
 </body>
