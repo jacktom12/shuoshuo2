@@ -1439,7 +1439,7 @@ html:is([data-theme="dark"],[data-theme="halloween"]){--home-paper:#211b29;--hom
     <button aria-label="关闭" class="pc-edit-close" id="pcTokenClose" type="button"><span class="iconify" data-icon="lucide:x"></span></button>
   </header>
   <div class="pc-edit-body">
-    <label class="pc-field"><span>Worker 的 PASSCODE_ADMIN_TOKEN</span><input class="pc-input" id="pcTokenInput" type="password" autocomplete="off"/></label>
+    <label class="pc-field"><span>管理密钥</span><input class="pc-input" id="pcTokenInput" type="password" autocomplete="off"/></label>
   </div>
   <footer class="pc-edit-foot">
     <button class="pc-btn" id="pcTokenCancel" type="button">取消</button>
@@ -5141,7 +5141,7 @@ function loadPasscodeView() {
               <label class="pc-field"><span>手机链接（可选，默认同上）</span><input class="pc-input" id="pcMobileUrlInput" type="text" autocomplete="off" placeholder="手机端要打开的链接，留空则用上面的"/></label>
               <label class="pc-field"><span>备注名</span><input class="pc-input" id="pcTitleInput" type="text" autocomplete="off" placeholder="给这条口令起个名字"/></label>
               <div class="pc-admin-actions">
-                <button class="pc-btn pc-btn-main" id="pcCreateBtn" type="button" ${pcAdminLocked() ? 'disabled' : ''}>生成 10 字口令</button>
+                <button class="pc-btn pc-btn-main pc-magic-btn" id="pcCreateBtn" type="button" title="生成 10 字口令" aria-label="生成 10 字口令" ${pcAdminLocked() ? 'disabled' : ''}><span class="iconify" data-icon="fa7-solid:magic-wand-sparkles"></span></button>
               </div>
               <div id="pcCreated"></div>
             </div>
@@ -5154,7 +5154,7 @@ function loadPasscodeView() {
             <div class="tab-content pc-admin-tab-content">
               <div class="pc-row">
                 <input class="pc-input" id="pcAnyUrlInput" type="text" autocomplete="off" placeholder="粘贴任意 https:// 网址"/>
-                <button class="pc-btn" id="pcShortenBtn" type="button" ${pcAdminLocked() ? 'disabled' : ''}>生成短链</button>
+                <button class="pc-btn pc-magic-btn" id="pcShortenBtn" type="button" title="生成短链" aria-label="生成短链" ${pcAdminLocked() ? 'disabled' : ''}><span class="iconify" data-icon="keyline-icons:wand-sparkles-sharp-duotone"></span></button>
               </div>
               <div id="pcShortCreated"></div>
             </div>
@@ -5189,7 +5189,7 @@ function loadPasscodeView() {
     if (pcAdminLocked()) { wcToast('请先输入正确的管理密钥'); return; }
     const url = contentEl.querySelector('#pcUrlInput').value.trim();
     if (!/^https?:\/\//i.test(url)) { wcToast('请填写 http(s) 开头的资源链接'); return; }
-    createBtn.disabled = true; createBtn.textContent = '处理中…';
+    createBtn.disabled = true;
     try {
       const res = await pcRequest('POST', {}, {
         action: 'create', url,
@@ -5200,7 +5200,7 @@ function loadPasscodeView() {
       await refreshPcList();
       wcToast('口令已生成并绑定链接');
     } catch (e) { wcToast(`操作失败：${e.message}`); }
-    finally { createBtn.textContent = '生成 10 字口令'; createBtn.disabled = pcAdminLocked(); }
+    finally { createBtn.disabled = pcAdminLocked(); }
   };
   contentEl.querySelector('#pcRefreshBtn').onclick = refreshPcList;
   contentEl.querySelector('#pcShortenBtn').onclick = async () => {
@@ -5208,13 +5208,13 @@ function loadPasscodeView() {
     const btn = contentEl.querySelector('#pcShortenBtn');
     const url = contentEl.querySelector('#pcAnyUrlInput').value.trim();
     if (!/^https?:\/\//i.test(url)) { wcToast('请填写 http(s) 开头的网址'); return; }
-    btn.disabled = true; btn.textContent = '生成中…';
+    btn.disabled = true;
     try {
       const res = await pcRequest('POST', {}, { action: 'shorten', url });
       renderPcShortCreated(res);
       wcToast('短链已生成');
     } catch (e) { wcToast(`生成失败：${e.message}`); }
-    finally { btn.disabled = pcAdminLocked(); btn.textContent = '生成短链'; }
+    finally { btn.disabled = pcAdminLocked(); }
   };
 }
 
@@ -14941,6 +14941,10 @@ html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-tex
 }
 /* daisyUI radio tabs-lift：抗全局直角化，恢复 lifted 圆角与面板边框 */
 #popPanel#popPanel #popBody#popBody .pc-admin-tabs{ margin-top:6px; }
+#popPanel#popPanel #popBody#popBody .pc-admin-actions{ justify-content:flex-end; margin-top:8px; }
+#popPanel#popPanel #popBody#popBody .pc-magic-btn{ width:40px; height:40px; padding:0 !important; border-radius:10px !important; }
+#popPanel#popPanel #popBody#popBody .pc-magic-btn .iconify{ font-size:19px; }
+#popPanel#popPanel #popBody#popBody .pc-row .pc-magic-btn{ flex:none; }
 #popPanel#popPanel #popBody#popBody .pc-admin-tabs .tab{
   border-radius:9px 9px 0 0 !important; font-size:.82rem !important; padding:9px 14px !important;
 }
