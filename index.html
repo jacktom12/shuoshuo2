@@ -14891,7 +14891,7 @@ html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-tex
 #popPanel#popPanel .pc-input{
   flex:1 1 auto; min-width:0; appearance:none; border:1px solid var(--sp-line) !important;
   border-radius:10px !important; background:var(--sp-bg) !important; color:var(--sp-ink) !important;
-  padding:10px 12px; font-size:.88rem; outline:none; transition:border-color .15s ease, box-shadow .15s ease;
+  padding:10px 12px; font-size:16px; outline:none; transition:border-color .15s ease, box-shadow .15s ease;
 }
 #popPanel#popPanel .pc-input::placeholder{ color:var(--sp-muted); opacity:.75; }
 #popPanel#popPanel .pc-input:focus{ border-color:var(--sp-accent) !important; box-shadow:0 0 0 3px rgba(127,127,127,.14); }
@@ -14987,10 +14987,15 @@ html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-tex
 .pc-edit-body{display:flex;flex-direction:column;gap:10px;padding:16px}
 .pc-edit-foot{display:flex;justify-content:flex-end;gap:8px;padding:0 16px 16px}
 :is(#pcEditModal#pcEditModal, #pcTokenModal#pcTokenModal) .pc-field{display:flex;flex-direction:column;gap:5px;font-size:.78rem;color:var(--sp-muted)}
-:is(#pcEditModal#pcEditModal, #pcTokenModal#pcTokenModal) .pc-input{appearance:none;border:1px solid var(--sp-line) !important;border-radius:10px !important;background:var(--sp-bg) !important;color:var(--sp-ink) !important;padding:10px 12px;font-size:.88rem;outline:none}
+:is(#pcEditModal#pcEditModal, #pcTokenModal#pcTokenModal) .pc-input{appearance:none;border:1px solid var(--sp-line) !important;border-radius:10px !important;background:var(--sp-bg) !important;color:var(--sp-ink) !important;padding:10px 12px;font-size:16px;outline:none}
 :is(#pcEditModal#pcEditModal, #pcTokenModal#pcTokenModal) .pc-btn{appearance:none;border:1px solid var(--sp-line) !important;border-radius:10px !important;background:var(--sp-soft) !important;color:var(--sp-ink) !important;padding:9px 14px;font-size:.85rem;font-weight:600;cursor:pointer}
 :is(#pcEditModal#pcEditModal, #pcTokenModal#pcTokenModal) .pc-btn-main{background:var(--sp-accent) !important;color:var(--sp-on-ink) !important;border-color:transparent !important}
 :is(#pcEditModal#pcEditModal, #pcTokenModal#pcTokenModal) .pc-btn:disabled{opacity:.5;cursor:not-allowed}
+</style>
+
+<style id="pc-ios-input-zoom">
+/* iOS Safari：输入框 font-size < 16px 聚焦时会强制放大整页。口令面板与两个弹窗统一兜底 16px，避免再被缩小字号拖回来 */
+:is(#popPanel#popPanel, #pcEditModal#pcEditModal, #pcTokenModal#pcTokenModal) :is(input, textarea, select){ font-size:16px !important; }
 </style>
 
 </body>
