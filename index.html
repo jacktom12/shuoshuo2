@@ -1272,6 +1272,7 @@ html:is([data-theme="dark"],[data-theme="halloween"]){--home-paper:#211b29;--hom
               <button class="tab-btn tools-item" data-view="worldtime" role="menuitem" type="button"><span class="iconify" data-icon="lucide:clock-3"></span><span class="nav-label">世界时间</span></button>
               <button class="tab-btn tools-item" data-view="hot" role="menuitem" type="button"><span class="iconify" data-icon="lucide:flame"></span><span class="nav-label">热搜</span></button>
               <button class="tab-btn tools-item" data-view="bookmarks" role="menuitem" type="button"><span class="iconify" data-icon="lucide:bookmark"></span><span class="nav-label">书签</span></button>
+              <button class="tab-btn tools-item" data-view="passcode" role="menuitem" type="button"><span class="iconify" data-icon="lucide:key-round"></span><span class="nav-label">口令</span></button>
               <span aria-hidden="true" class="tools-sep"></span>
               <button aria-pressed="false" class="tab-btn tools-item theme-toggle" id="themeToggleBtn" role="menuitem" type="button" title="当前浅色模式，点击切换到深色模式">
                 <span aria-hidden="true" class="theme-icon-stack"><span class="iconify theme-icon-sun" data-icon="lucide:sun"></span><span class="iconify theme-icon-moon" data-icon="lucide:moon"></span></span>
@@ -1438,6 +1439,7 @@ const API_BASE = location.hostname === 'note.199105.xyz' ? 'https://pub.199105.x
 const PAGE_SIZE = 12;
 
 const qs = new URLSearchParams(location.search);
+const PC_API = qs.get('passcodeApi') || (location.hostname === PROD_HOST || location.hostname === 'www.' + PROD_HOST ? 'https://pub.199105.xyz/api/passcode' : '/api/passcode');  // 口令服务独立端点
 const forcedMode = qs.get('mode');
 const hostIsProd = location.hostname === PROD_HOST || location.hostname === 'www.' + PROD_HOST;
 const USE_MOCK = forcedMode ? forcedMode === 'mock' : !hostIsProd;
@@ -4607,18 +4609,19 @@ function switchView(view) {
    两边互不干扰；每个弹窗记住自己的滚动位置，关了再开原位恢复。
    渲染复用原有 load* 管线：把 contentEl 换到弹窗体里再调用。
 ============================================================ */
-const POP_VIEWS = ['watched', 'watchlist', 'hot', 'bookmarks', 'worldtime'];
+const POP_VIEWS = ['watched', 'watchlist', 'hot', 'bookmarks', 'worldtime', 'passcode'];
 const POP_META = {
   watched:   { icon: 'lucide:clapperboard', title: '看过' },
   watchlist: { icon: 'lucide:heart',        title: '想看' },
   hot:       { icon: 'lucide:flame',        title: '热搜' },
   bookmarks: { icon: 'lucide:bookmark',     title: '书签' },
   worldtime: { icon: 'lucide:clock-3',      title: '世界时间' },
+  passcode:  { icon: 'lucide:key-round',    title: '口令' },
 };
 const popOverlay = document.getElementById('popOverlay');
 const popPanel = document.getElementById('popPanel');
 const popBody = document.getElementById('popBody');
-const popScrolls = { watched: 0, watchlist: 0, hot: 0, bookmarks: 0, worldtime: 0 };
+const popScrolls = { watched: 0, watchlist: 0, hot: 0, bookmarks: 0, worldtime: 0, passcode: 0 };
 let popKind = null;
 
 function savePopScroll() {
@@ -4644,6 +4647,7 @@ function openFullPop(kind) {
   if (kind === 'hot') { loadHotView(); startHotAutoRefresh(); }
   else if (kind === 'bookmarks') loadBookmarks();
   else if (kind === 'watched' || kind === 'watchlist') loadMedia(kind);
+  else if (kind === 'passcode') loadPasscodeView();
   else loadWorldClock();
   if (kind === 'worldtime') startWcTick();
   syncTabActive(kind);
@@ -4673,6 +4677,427 @@ popBody.addEventListener('scroll', savePopScroll, { passive: true });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && popKind) closeFullPop();
 });
+
+/* ============================================================
+   口令服务：10 位中文字 ↔ 资源链接
+   - 站长生成口令并绑定链接，用户粘贴口令换取链接；
+     PC 新标签打开，手机直接跳过去（网盘网页会唤起 App）。
+   - 线上走 Worker /api/passcode；本地 USE_MOCK 用 localStorage 模拟。
+   - 管理密钥只进 sessionStorage，页面源码里没有。
+============================================================ */
+const PC_MOCK_KEY = 'mock-passcodes';
+const PC_POOL = [...new Set(('的一是在不了有和人这中大为上个国我以要他时来用们生到作地于出就分对成会可主发年动同工也能下过子说产种面而方后多定行学法所民得经十三之进着等部度家电力里如水化高自二理起小物现实加量都两体制机当使点从业本去把性好应开它合还因由其些然前外天政四日那社义事平形相全表间样与关各重新线内数正心反你明看原又么利比或但质气第向道命此变条只没结解问意建月公无系军很情者最立代想已通并提直题党程展五果料象员革位入常文总次品式活设及管特件长求老头基资边流路级少图山统接知较将组见计别她手角期根论运农指几九区强放决西被干做必战先回则任取据处队南给色光门即保治北造百规热领七海口东导器压志世金增争济阶油思术极交受联什认六共权收证改清己美再采转更单风切打白教速花带安场身车例真务具万每目至达走积示议声报斗完类八离华名确才科张信马节话米整空元况今集温传土许步群广石记需段研界拉林律叫且究观越织装影算低持音众书布复容儿须际商非验连断深难近矿千周委素技备半办青省列习响约支般史感劳便团往酸历市克何除消构府称太准精值号率族维划选标写存候毛亲快效斯院查江型眼王按格养易置派层片始却专状育厂京识适属圆包火住调满县局照参红细引听该铁价严龙飞').split(''))];
+let pcToken = sessionStorage.getItem('pc-admin-token') || '';
+let pcEditingCode = '';
+let pcCache = [];
+let pcLastResult = null;
+
+function pcNormalize(v) {
+  let s = String(v || '').trim();
+  if (/^https?:\/\//i.test(s)) { try { s = new URL(s).searchParams.get('code') || s; } catch {} }
+  return s.replace(/\s+/g, '').normalize('NFC');
+}
+const pcValid = (c) => /^[\u4e00-\u9fa5]{10}$/.test(c);
+const pcShareUrl = (code) => location.origin + location.pathname + '?code=' + encodeURIComponent(code);
+const PC_SHORT_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
+const pcShortUrl = (sc) => location.origin + '/s/' + sc;
+function pcGenShort(list = []) {
+  const rnd = new Uint8Array(5);
+  for (let t = 0; t < 8; t++) {
+    crypto.getRandomValues(rnd);
+    const sc = Array.from(rnd, n => PC_SHORT_ALPHABET[n % PC_SHORT_ALPHABET.length]).join('');
+    if (!list.includes(sc)) return sc;
+  }
+  throw new Error('短码生成失败，请重试');
+}
+
+function pcListMock() {
+  try { const v = JSON.parse(localStorage.getItem(PC_MOCK_KEY) || '[]'); return Array.isArray(v) ? v : []; }
+  catch { return []; }
+}
+function pcSaveMock(list) { localStorage.setItem(PC_MOCK_KEY, JSON.stringify(list)); }
+function pcShortMap() {
+  try { const v = JSON.parse(localStorage.getItem('mock-shortlinks') || '{}'); return v && typeof v === 'object' ? v : {}; }
+  catch { return {}; }
+}
+function pcSaveShortMock(sc, url) {
+  const map = pcShortMap(); map[sc] = { url, created: new Date().toISOString() };
+  localStorage.setItem('mock-shortlinks', JSON.stringify(map));
+}
+function pcGenMock(list) {
+  const rnd = new Uint16Array(10);
+  for (let t = 0; t < 8; t++) {
+    crypto.getRandomValues(rnd);
+    const code = Array.from(rnd, n => PC_POOL[n % PC_POOL.length]).join('');
+    if (new Set(code).size === 10 && !list.some(x => x.code === code)) return code;
+  }
+  throw new Error('口令生成失败，请重试');
+}
+
+async function pcRequest(method, params = {}, body = null) {
+  const needAdmin = method === 'POST' || params.view === 'list';
+  if (!USE_MOCK) {
+    const u = new URL(PC_API, location.href);
+    Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') u.searchParams.set(k, v); });
+    const res = await fetch(u, {
+      method,
+      headers: {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(needAdmin && pcToken ? { 'X-Admin-Token': pcToken } : {}),
+      },
+      ...(body ? { body: JSON.stringify({ ...body, token: pcToken }) } : {}),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+    return json;
+  }
+  const list = pcListMock();
+  if (method === 'GET' && params.view === 'list') return { data: list, total: list.length };
+  if (method === 'GET' && params.code) {
+    const item = list.find(x => x.code === params.code);
+    if (!item) throw new Error('口令不存在或已失效');
+    item.hits = (Number(item.hits) || 0) + 1;
+    pcSaveMock(list);
+    return { code: item.code, url: item.url, mobileUrl: item.mobileUrl || item.url, title: item.title || '', note: item.note || '', shortUrl: item.shortUrl || pcShortUrl(item.shortCode || ''), hits: item.hits };
+  }
+  if (method === 'POST') {
+    if (!body || !body.action) throw new Error('缺少 action');
+    if (body.action === 'create') {
+      const code = pcGenMock(list);
+      const sc = pcGenShort(list.map(x => x.shortCode).filter(Boolean));
+      const item = { code, url: body.url, mobileUrl: body.mobileUrl || body.url, title: body.title || '', note: '', shortCode: sc, shortUrl: pcShortUrl(sc), created: new Date().toISOString(), hits: 0 };
+      pcSaveShortMock(sc, pcShareUrl(code));
+      list.unshift(item); pcSaveMock(list);
+      return item;
+    }
+    if (body.action === 'bind') {
+      const item = list.find(x => x.code === body.code);
+      if (!item) throw new Error('口令不存在');
+      Object.assign(item, { url: body.url, mobileUrl: body.mobileUrl || body.url, title: body.title || '' });
+      if (item.shortCode) pcSaveShortMock(item.shortCode, pcShareUrl(item.code));
+      pcSaveMock(list);
+      return item;
+    }
+    if (body.action === 'delete') {
+      const item = list.find(x => x.code === body.code);
+      if (item && item.shortCode) {
+        const map = pcShortMap(); delete map[item.shortCode];
+        localStorage.setItem('mock-shortlinks', JSON.stringify(map));
+      }
+      pcSaveMock(list.filter(x => x.code !== body.code));
+      return { ok: true };
+    }
+    if (body.action === 'shorten') {
+      const map = pcShortMap();
+      const sc = pcGenShort(Object.keys(map));
+      pcSaveShortMock(sc, body.url);
+      return { shortCode: sc, shortUrl: pcShortUrl(sc), url: body.url };
+    }
+  }
+  throw new Error('本地模式不支持该操作');
+}
+
+async function pcCopy(text, msg) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+    else {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      document.execCommand('copy'); ta.remove();
+    }
+    wcToast(msg || '已复制');
+  } catch { wcToast('复制失败，请手动选中复制'); }
+}
+
+function renderPcResult(res) {
+  const box = contentEl.querySelector('#pcResult');
+  if (!box || !res) return;
+  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  box.innerHTML = `
+    <div class="pc-result">
+      <div class="pc-result-head">
+        <span class="iconify" data-icon="mdi:link-variant"></span>
+        <div class="min-w-0"><b>${escapeHtml(res.title || '资源链接')}</b><small>${escapeHtml(res.note || '')}</small></div>
+      </div>
+      <div class="pc-result-url">${escapeHtml(res.url || '')}</div>
+      <div class="pc-result-btns">
+        <button class="pc-btn pc-btn-main" id="pcOpenBtn" type="button">${mobile ? '打开网盘 / 资源' : '在新标签打开链接'}</button>
+        <button class="pc-btn" id="pcCopyUrlBtn" type="button">复制链接</button>
+        <button class="pc-btn" id="pcCopyCodeBtn" type="button">复制口令</button>
+      </div>
+    </div>`;
+  box.querySelector('#pcOpenBtn').onclick = () => {
+    const target = mobile ? (res.mobileUrl || res.url) : res.url;
+    if (!/^https?:\/\//i.test(target)) { wcToast('链接不合法'); return; }
+    if (mobile) location.href = target;
+    else window.open(target, '_blank', 'noopener,noreferrer');
+  };
+  box.querySelector('#pcCopyUrlBtn').onclick = () => pcCopy(res.url, '链接已复制');
+  box.querySelector('#pcCopyCodeBtn').onclick = () => pcCopy(res.code, '口令已复制');
+}
+
+function renderPcCreated(item) {
+  const box = contentEl.querySelector('#pcCreated');
+  if (!box) return;
+  box.innerHTML = `
+    <div class="pc-created">
+      <div><span class="pc-created-label">你的口令</span><div class="pc-created-code">${escapeHtml(item.code)}</div>
+        ${item.shortUrl ? `<div class="pc-created-short">短链 ${escapeHtml(item.shortUrl)}</div>` : ''}
+      </div>
+      <div class="pc-created-acts">
+        <button class="pc-btn pc-btn-main" id="pcCopyCreatedBtn" type="button"><span class="iconify" data-icon="mdi:content-copy"></span> 复制口令</button>
+        <button class="pc-btn" id="pcCopyShortBtn" type="button" ${item.shortUrl ? '' : 'disabled'}><span class="iconify" data-icon="lucide:arrow-left-right"></span> 复制短链</button>
+        <button class="pc-btn" id="pcCopyShareBtn" type="button"><span class="iconify" data-icon="mdi:link-variant"></span> 复制长链</button>
+      </div>
+    </div>`;
+  box.querySelector('#pcCopyCreatedBtn').onclick = () => pcCopy(item.code, '口令已复制');
+  const shortBtn = box.querySelector('#pcCopyShortBtn');
+  if (item.shortUrl) shortBtn.onclick = () => pcCopy(item.shortUrl, '短链已复制，粘到手机打开即可取链接');
+  box.querySelector('#pcCopyShareBtn').onclick = () => pcCopy(pcShareUrl(item.code), '长链已复制');
+}
+
+function renderPcShortCreated(item) {
+  const box = contentEl.querySelector('#pcShortCreated');
+  if (!box || !item) return;
+  box.innerHTML = `
+    <div class="pc-short-created">
+      <span class="pc-short-created-url">${escapeHtml(item.shortUrl || '')}</span>
+      <button class="pc-btn pc-btn-main" id="pcCopyAnyShortBtn" type="button"><span class="iconify" data-icon="lucide:arrow-left-right"></span> 复制短链</button>
+    </div>`;
+  box.querySelector('#pcCopyAnyShortBtn').onclick = () => pcCopy(item.shortUrl, '短链已复制');
+}
+
+function renderPcList() {
+  const box = contentEl.querySelector('#pcList');
+  if (!box) return;
+  if (!pcCache.length) { box.innerHTML = '<div class="pc-empty">还没有口令，先生成一条。</div>'; return; }
+  box.innerHTML = pcCache.map(it => `
+    <div class="pc-item" data-code="${escapeHtml(it.code)}">
+      <div class="pc-item-main">
+        <div class="pc-item-code">${escapeHtml(it.code)}</div>
+        <div class="pc-item-meta">${escapeHtml(it.title || '未命名')} · 兑换 ${Number(it.hits) || 0} 次${it.mobileUrl && it.mobileUrl !== it.url ? ' · 手机另设链接' : ''}</div>
+        <div class="pc-item-short">${it.shortUrl ? escapeHtml(it.shortUrl) : '短链未生成'}</div>
+        <div class="pc-item-url">${escapeHtml(it.url || '')}</div>
+      </div>
+      <div class="pc-item-acts">
+        <button class="pc-icon-btn" type="button" data-act="copy-code" title="复制口令" aria-label="复制口令"><span class="iconify" data-icon="mdi:content-copy"></span></button>
+        <button class="pc-icon-btn" type="button" data-act="copy-short" title="复制短链" aria-label="复制短链"><span class="iconify" data-icon="lucide:arrow-left-right"></span></button>
+        <button class="pc-icon-btn" type="button" data-act="copy-link" title="复制长链" aria-label="复制长链"><span class="iconify" data-icon="mdi:link-variant"></span></button>
+        <button class="pc-icon-btn" type="button" data-act="edit" title="编辑" aria-label="编辑"><span class="iconify" data-icon="lucide:pencil"></span></button>
+        <button class="pc-icon-btn" type="button" data-act="delete" title="删除" aria-label="删除"><span class="iconify" data-icon="lucide:trash-2"></span></button>
+      </div>
+    </div>`).join('');
+  box.onclick = async (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const row = btn.closest('.pc-item');
+    const code = row && row.dataset.code;
+    const item = pcCache.find(x => x.code === code);
+    if (!item) return;
+    const act = btn.dataset.act;
+    if (act === 'copy-code') return pcCopy(code, '口令已复制');
+    if (act === 'copy-short') {
+      if (!item.shortUrl) { wcToast('这条口令还没有短链，编辑保存一次即可生成'); return; }
+      return pcCopy(item.shortUrl, '短链已复制');
+    }
+    if (act === 'copy-link') return pcCopy(pcShareUrl(code), '长链已复制');
+    if (act === 'edit') {
+      contentEl.querySelector('#pcUrlInput').value = item.url || '';
+      contentEl.querySelector('#pcMobileUrlInput').value = item.mobileUrl && item.mobileUrl !== item.url ? item.mobileUrl : '';
+      contentEl.querySelector('#pcTitleInput').value = item.title || '';
+      pcEditingCode = code;
+      contentEl.querySelector('#pcCreateBtn').textContent = '保存修改';
+      contentEl.querySelector('#pcCancelEditBtn').style.display = '';
+      contentEl.querySelector('#pcCreated').innerHTML = '';
+      contentEl.querySelector('#pcAdminBody').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      wcToast('填好字段后点「保存修改」');
+      return;
+    }
+    if (act === 'delete') {
+      if (!confirm(`删除口令「${code}」？删除后无法恢复。`)) return;
+      try {
+        await pcRequest('POST', {}, { action: 'delete', code });
+        if (pcEditingCode === code) {
+          pcEditingCode = '';
+          contentEl.querySelector('#pcCreateBtn').textContent = '生成 10 字口令';
+        }
+        await refreshPcList();
+        wcToast('已删除');
+      } catch (err) { wcToast(`删除失败：${err.message}`); }
+    }
+  };
+}
+
+async function refreshPcList() {
+  try {
+    const json = await pcRequest('GET', { view: 'list' });
+    pcCache = Array.isArray(json.data) ? json.data : [];
+  } catch (e) {
+    pcCache = [];
+    wcToast(`读取口令列表失败：${e.message}`);
+  }
+  renderPcList();
+}
+
+async function pcRedeem() {
+  const input = contentEl.querySelector('#pcCodeInput');
+  const btn = contentEl.querySelector('#pcRedeemBtn');
+  if (!input || !btn) return;
+  const code = pcNormalize(input.value);
+  if (!pcValid(code)) { wcToast('口令需为 10 个中文字'); return; }
+  input.value = code;
+  btn.disabled = true; btn.textContent = '查询中…';
+  try {
+    const res = await pcRequest('GET', { code });
+    pcLastResult = res;
+    renderPcResult(res);
+  } catch (e) {
+    wcToast(e.message || '兑换失败');
+  } finally {
+    btn.disabled = false; btn.textContent = '兑换';
+  }
+}
+
+function loadPasscodeView() {
+  contentEl.innerHTML = `
+    <div class="pc-view">
+      <div class="pc-lead">
+        <span class="iconify pc-lead-ico" data-icon="lucide:key-round"></span>
+        <div><b>口令取资源</b><span>把 10 个中文字发给朋友，粘贴就能拿到链接</span></div>
+      </div>
+      <section class="pc-card">
+        <div class="pc-card-title"><span class="iconify" data-icon="mdi:link-variant"></span> 用口令取链接</div>
+        <div class="pc-row">
+          <input class="pc-input" id="pcCodeInput" type="text" maxlength="80" autocomplete="off" placeholder="粘贴 10 个中文字口令（或分享链接）"/>
+          <button class="pc-btn pc-btn-main" id="pcRedeemBtn" type="button">兑换</button>
+        </div>
+        <div class="pc-tip">也可以直接点开带 <code>?code=…</code> 的分享链接，手机打开本页会自动取链接。</div>
+        <div id="pcResult"></div>
+      </section>
+      <section class="pc-card pc-admin">
+        <button class="pc-admin-toggle" id="pcAdminToggle" type="button" aria-expanded="false">
+          <span class="iconify" data-icon="lucide:sliders-horizontal"></span>
+          <span class="pc-admin-toggle-text">管理口令 <em>仅站长</em></span>
+          <span class="iconify pc-admin-caret" data-icon="lucide:chevron-down"></span>
+        </button>
+        <div class="pc-admin-body" id="pcAdminBody" style="display:none">
+          <label class="pc-field"><span>管理密钥</span><input class="pc-input" id="pcTokenInput" type="password" autocomplete="off" placeholder="${USE_MOCK ? '本地模式无需填写' : 'Worker 的 PASSCODE_ADMIN_TOKEN'}"/></label>
+          <label class="pc-field"><span>资源链接（PC 打开）</span><input class="pc-input" id="pcUrlInput" type="text" autocomplete="off" placeholder="https://pan.quark.cn/s/…"/></label>
+          <label class="pc-field"><span>手机链接（可选，默认同上）</span><input class="pc-input" id="pcMobileUrlInput" type="text" autocomplete="off" placeholder="手机端要打开的链接，留空则用上面的"/></label>
+          <label class="pc-field"><span>备注名</span><input class="pc-input" id="pcTitleInput" type="text" autocomplete="off" placeholder="给这条口令起个名字"/></label>
+          <div class="pc-admin-actions">
+            <button class="pc-btn pc-btn-main" id="pcCreateBtn" type="button">生成 10 字口令</button>
+            <button class="pc-btn" id="pcCancelEditBtn" type="button" style="display:none">取消编辑</button>
+          </div>
+          <div id="pcCreated"></div>
+          <div class="pc-list-head"><span>已生成口令</span><button class="pc-btn" id="pcRefreshBtn" type="button">刷新列表</button></div>
+          <div id="pcList"></div>
+          <div class="pc-list-head"><span>任意网址短链</span></div>
+          <div class="pc-row">
+            <input class="pc-input" id="pcAnyUrlInput" type="text" autocomplete="off" placeholder="粘贴任意 https:// 网址"/>
+            <button class="pc-btn" id="pcShortenBtn" type="button">生成短链</button>
+          </div>
+          <div id="pcShortCreated"></div>
+          <div class="pc-tip">前缀为 <code>${location.hostname === PROD_HOST || location.hostname === 'www.' + PROD_HOST ? location.origin : 'https://note.199105.xyz'}/s/…</code>。本地模式只预览不跳转；线上需在 Cloudflare 给 Worker 绑 <code>note.199105.xyz/s/*</code> 路由。</div>
+        </div>
+      </section>
+    </div>`;
+
+  const input = contentEl.querySelector('#pcCodeInput');
+  input.value = pcLastResult ? pcLastResult.code : '';
+  if (pcLastResult) renderPcResult(pcLastResult);
+  contentEl.querySelector('#pcRedeemBtn').onclick = pcRedeem;
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') pcRedeem(); });
+
+  const toggle = contentEl.querySelector('#pcAdminToggle');
+  const adminBody = contentEl.querySelector('#pcAdminBody');
+  toggle.onclick = () => {
+    const open = adminBody.style.display === 'none';
+    adminBody.style.display = open ? '' : 'none';
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open) refreshPcList();
+  };
+
+  const tokenInput = contentEl.querySelector('#pcTokenInput');
+  tokenInput.value = pcToken;
+  tokenInput.oninput = () => {
+    pcToken = tokenInput.value.trim();
+    sessionStorage.setItem('pc-admin-token', pcToken);
+  };
+
+  const createBtn = contentEl.querySelector('#pcCreateBtn');
+  const cancelBtn = contentEl.querySelector('#pcCancelEditBtn');
+  createBtn.onclick = async () => {
+    const url = contentEl.querySelector('#pcUrlInput').value.trim();
+    if (!/^https?:\/\//i.test(url)) { wcToast('请填写 http(s) 开头的资源链接'); return; }
+    const payload = {
+      action: pcEditingCode ? 'bind' : 'create',
+      url,
+      mobileUrl: contentEl.querySelector('#pcMobileUrlInput').value.trim(),
+      title: contentEl.querySelector('#pcTitleInput').value.trim(),
+    };
+    if (pcEditingCode) payload.code = pcEditingCode;
+    createBtn.disabled = true; createBtn.textContent = '处理中…';
+    try {
+      const res = await pcRequest('POST', {}, payload);
+      pcEditingCode = '';
+      createBtn.textContent = '生成 10 字口令';
+      cancelBtn.style.display = 'none';
+      renderPcCreated(res);
+      await refreshPcList();
+      wcToast('口令已生成并绑定链接');
+    } catch (e) { wcToast(`操作失败：${e.message}`); }
+    finally { createBtn.disabled = false; }
+  };
+  cancelBtn.onclick = () => {
+    pcEditingCode = '';
+    createBtn.textContent = '生成 10 字口令';
+    cancelBtn.style.display = 'none';
+    contentEl.querySelector('#pcCreated').innerHTML = '';
+    ['#pcUrlInput', '#pcMobileUrlInput', '#pcTitleInput'].forEach(s => { contentEl.querySelector(s).value = ''; });
+  };
+  contentEl.querySelector('#pcRefreshBtn').onclick = refreshPcList;
+  contentEl.querySelector('#pcShortenBtn').onclick = async () => {
+    const btn = contentEl.querySelector('#pcShortenBtn');
+    const url = contentEl.querySelector('#pcAnyUrlInput').value.trim();
+    if (!/^https?:\/\//i.test(url)) { wcToast('请填写 http(s) 开头的网址'); return; }
+    btn.disabled = true; btn.textContent = '生成中…';
+    try {
+      const res = await pcRequest('POST', {}, { action: 'shorten', url });
+      renderPcShortCreated(res);
+      wcToast('短链已生成');
+    } catch (e) { wcToast(`生成失败：${e.message}`); }
+    finally { btn.disabled = false; btn.textContent = '生成短链'; }
+  };
+}
+
+/* 分享链接落到本页：等首屏说说渲染完再打开口令面板并兑换
+   （首屏 loadSayPage 是异步写 contentEl，抢在弹窗前会把面板冲掉） */
+const pcDeepCode = pcNormalize(qs.get('code'));
+if (pcValid(pcDeepCode)) {
+  const pcBoot = (tries = 0) => {
+    if (state.loading && tries < 50) { setTimeout(() => pcBoot(tries + 1), 100); return; }
+    openFullPop('passcode');
+    const fill = () => {
+      const input = document.getElementById('pcCodeInput');
+      if (!input || input.value !== pcDeepCode) {
+        if (document.getElementById('pcCodeInput')) loadPasscodeView();
+        const again = document.getElementById('pcCodeInput');
+        if (!again) return false;
+        again.value = pcDeepCode;
+      }
+      pcRedeem();
+      return true;
+    };
+    fill();
+    // 兜底：首屏若有更晚的异步渲染覆盖了弹窗，补回来
+    setTimeout(() => {
+      if (popKind === 'passcode' && !document.getElementById('pcCodeInput')) fill();
+    }, 1200);
+  };
+  setTimeout(() => pcBoot(), 250);
+}
 
 /* ============================================================
    标签抽屉：左侧滑出
@@ -14280,6 +14705,77 @@ html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-tex
 }
 html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-text .memo-inline-heading.ih-lv4 {
   text-decoration-color: rgba(140, 118, 80, .55) !important;
+}
+</style>
+<style id="passcode-panel">
+/* 口令面板：全屏弹窗在 #mainScroll 外，用 2 个 id 压住全局直角化与按钮皮肤 */
+#popPanel#popPanel .pc-view{ max-width:820px; margin:0 auto; display:flex; flex-direction:column; gap:14px; color:var(--sp-ink); }
+#popPanel#popPanel .pc-lead{ display:flex; align-items:center; gap:11px; padding:8px 4px 2px; }
+#popPanel#popPanel .pc-lead-ico{ font-size:22px; color:var(--sp-accent); flex:none; }
+#popPanel#popPanel .pc-lead b{ display:block; font-size:1rem; font-weight:700; letter-spacing:.04em; }
+#popPanel#popPanel .pc-lead span:not(.iconify){ display:block; font-size:.8rem; color:var(--sp-muted); margin-top:2px; }
+#popPanel#popPanel .pc-card{ background:var(--sp-panel); border:1px solid var(--sp-line); border-radius:14px !important; padding:16px; box-shadow:0 4px 18px rgba(0,0,0,.06); }
+#popPanel#popPanel .pc-card-title{ display:flex; align-items:center; gap:8px; font-size:.9rem; font-weight:700; margin-bottom:12px; }
+#popPanel#popPanel .pc-card-title .iconify{ color:var(--sp-accent); font-size:17px; }
+#popPanel#popPanel .pc-row{ display:flex; gap:8px; align-items:stretch; }
+#popPanel#popPanel .pc-input{
+  flex:1 1 auto; min-width:0; appearance:none; border:1px solid var(--sp-line) !important;
+  border-radius:10px !important; background:var(--sp-bg) !important; color:var(--sp-ink) !important;
+  padding:10px 12px; font-size:.88rem; outline:none; transition:border-color .15s ease, box-shadow .15s ease;
+}
+#popPanel#popPanel .pc-input::placeholder{ color:var(--sp-muted); opacity:.75; }
+#popPanel#popPanel .pc-input:focus{ border-color:var(--sp-accent) !important; box-shadow:0 0 0 3px rgba(127,127,127,.14); }
+#popPanel#popPanel #popBody#popBody .pc-btn{
+  appearance:none; border:1px solid var(--sp-line) !important; border-radius:10px !important;
+  background:var(--sp-soft) !important; color:var(--sp-ink) !important;
+  padding:9px 14px; font-size:.85rem; font-weight:600; cursor:pointer; white-space:nowrap;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  transition:filter .15s ease, transform .15s ease;
+}
+#popPanel#popPanel #popBody#popBody .pc-btn:hover{ filter:brightness(1.08); }
+#popPanel#popPanel #popBody#popBody .pc-btn:active{ transform:translateY(1px); }
+#popPanel#popPanel #popBody#popBody .pc-btn:disabled{ opacity:.5; cursor:not-allowed; }
+#popPanel#popPanel #popBody#popBody .pc-btn-main{ background:var(--sp-accent) !important; color:var(--sp-on-ink) !important; border-color:transparent !important; }
+#popPanel#popPanel .pc-tip{ font-size:.76rem; color:var(--sp-muted); margin-top:8px; line-height:1.6; }
+#popPanel#popPanel .pc-tip code{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.92em; padding:1px 4px; border-radius:4px !important; background:var(--sp-soft); }
+#popPanel#popPanel .pc-result{ margin-top:12px; border:1px solid var(--sp-accent); border-radius:12px !important; padding:14px; background:var(--sp-soft); }
+#popPanel#popPanel .pc-result-head{ display:flex; align-items:flex-start; gap:9px; }
+#popPanel#popPanel .pc-result-head .iconify{ color:var(--sp-accent); font-size:18px; flex:none; }
+#popPanel#popPanel .pc-result-head b{ display:block; font-size:.95rem; }
+#popPanel#popPanel .pc-result-head small{ display:block; color:var(--sp-muted); font-size:.76rem; margin-top:2px; }
+#popPanel#popPanel .pc-result-url{ margin:10px 0 12px; font-size:.78rem; color:var(--sp-muted); word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+#popPanel#popPanel .pc-result-btns{ display:flex; flex-wrap:wrap; gap:8px; }
+#popPanel#popPanel #popBody#popBody .pc-admin-toggle{ width:100%; display:flex; align-items:center; gap:9px; background:transparent !important; border:0 !important; color:var(--sp-ink) !important; font-size:.88rem; font-weight:600; padding:0; cursor:pointer; text-align:left; }
+#popPanel#popPanel #popBody#popBody .pc-admin-toggle em{ font-style:normal; font-size:.7rem; color:var(--sp-muted); font-weight:400; margin-left:6px; }
+#popPanel#popPanel .pc-admin-caret{ margin-left:auto; transition:transform .2s ease; }
+#popPanel#popPanel #popBody#popBody .pc-admin-toggle[aria-expanded="true"] .pc-admin-caret{ transform:rotate(180deg); }
+#popPanel#popPanel .pc-admin-body{ display:flex; flex-direction:column; gap:10px; margin-top:14px; padding-top:14px; border-top:1px solid var(--sp-line); }
+#popPanel#popPanel .pc-field{ display:flex; flex-direction:column; gap:5px; font-size:.78rem; color:var(--sp-muted); }
+#popPanel#popPanel .pc-admin-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+#popPanel#popPanel .pc-created{ margin-top:2px; padding:12px; border:1px dashed var(--sp-accent); border-radius:12px !important; background:var(--sp-soft); display:flex; flex-wrap:wrap; align-items:center; gap:10px; justify-content:space-between; }
+#popPanel#popPanel .pc-created-label{ font-size:.74rem; color:var(--sp-muted); }
+#popPanel#popPanel .pc-created-code{ font-size:1.45rem; font-weight:800; letter-spacing:.22em; color:var(--sp-ink); margin-top:2px; word-break:break-all; }
+#popPanel#popPanel .pc-created-short{ font-size:.78rem; color:var(--sp-accent); margin-top:6px; word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+#popPanel#popPanel .pc-item-short{ font-size:.74rem; color:var(--sp-accent); margin-top:2px; word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+#popPanel#popPanel .pc-short-created{ margin-top:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+#popPanel#popPanel .pc-short-created-url{ font-size:.8rem; color:var(--sp-ink); word-break:break-all; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+#popPanel#popPanel .pc-created-acts{ display:flex; gap:8px; flex-wrap:wrap; }
+#popPanel#popPanel .pc-list-head{ display:flex; align-items:center; justify-content:space-between; margin-top:8px; font-size:.82rem; font-weight:600; color:var(--sp-ink); }
+#popPanel#popPanel .pc-empty{ padding:14px 0; font-size:.8rem; color:var(--sp-muted); text-align:center; }
+#popPanel#popPanel .pc-item{ display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--sp-line); }
+#popPanel#popPanel .pc-item-main{ flex:1 1 auto; min-width:0; }
+#popPanel#popPanel .pc-item-code{ font-size:1rem; font-weight:700; letter-spacing:.12em; color:var(--sp-ink); word-break:break-all; }
+#popPanel#popPanel .pc-item-meta{ font-size:.74rem; color:var(--sp-muted); margin-top:2px; }
+#popPanel#popPanel .pc-item-url{ font-size:.72rem; color:var(--sp-muted); opacity:.8; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+#popPanel#popPanel .pc-item-acts{ flex:none; display:flex; gap:4px; }
+#popPanel#popPanel #popBody#popBody .pc-icon-btn{ width:30px; height:30px; display:grid; place-items:center; border:1px solid var(--sp-line) !important; border-radius:8px !important; background:transparent !important; color:var(--sp-muted) !important; font-size:14px; cursor:pointer; }
+#popPanel#popPanel #popBody#popBody .pc-icon-btn:hover{ color:var(--sp-accent) !important; border-color:var(--sp-accent) !important; }
+@media (max-width:640px){
+  #popPanel#popPanel .pc-card{ padding:13px; border-radius:12px !important; }
+  #popPanel#popPanel .pc-row{ flex-direction:column; }
+  #popPanel#popPanel .pc-created-code{ font-size:1.2rem; letter-spacing:.14em; }
+  #popPanel#popPanel .pc-item{ align-items:flex-start; }
+  #popPanel#popPanel #popBody#popBody .pc-icon-btn{ width:28px; height:28px; }
 }
 </style>
 
