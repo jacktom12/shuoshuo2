@@ -4994,7 +4994,7 @@ function loadPasscodeView() {
     <div class="pc-view">
       <div class="pc-lead">
         <span class="iconify pc-lead-ico" data-icon="lucide:key-round"></span>
-        <div><b>口令取资源</b><span>把 10 个中文字发给朋友，粘贴就能拿到链接</span></div>
+        <div><b>口令取资源</b></div>
       </div>
       <section class="pc-card">
         <div class="pc-card-title"><span class="iconify" data-icon="mdi:link-variant"></span> 用口令取链接</div>
@@ -5002,7 +5002,6 @@ function loadPasscodeView() {
           <input class="pc-input" id="pcCodeInput" type="text" maxlength="80" autocomplete="off" placeholder="粘贴 10 个中文字口令（或分享链接）"/>
           <button class="pc-btn pc-btn-main" id="pcRedeemBtn" type="button">兑换</button>
         </div>
-        <div class="pc-tip">短链打开即达资源（PC 开链接、手机拉 App），不再经过口令页；长链 <code>?code=…</code> 仍会打开本页兑换。</div>
         <div id="pcResult"></div>
       </section>
       <section class="pc-card pc-admin">
@@ -5030,7 +5029,6 @@ function loadPasscodeView() {
             <button class="pc-btn" id="pcShortenBtn" type="button" ${pcAdminLocked() ? 'disabled' : ''}>生成短链</button>
           </div>
           <div id="pcShortCreated"></div>
-          <div class="pc-tip">前缀为 <code>${location.hostname === PROD_HOST || location.hostname === 'www.' + PROD_HOST ? location.origin : 'https://note.199105.xyz'}/s/…</code>。本地模式只预览不跳转；线上需在 Cloudflare 给 Worker 绑 <code>note.199105.xyz/s/*</code> 路由。</div>
         </div>
       </section>
     </div>`;
