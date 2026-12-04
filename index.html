@@ -1225,6 +1225,28 @@ html:is([data-theme="dark"],[data-theme="halloween"]){--home-paper:#211b29;--hom
 #musicDrawer#musicDrawer.music-drawer:not(.open),
 #tagDrawerOverlay.tag-drawer-overlay:not(.open),
 #tagBar#tagBar.tag-drawer:not(.open){ -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
+/* 12-04 新增的口令编辑 / 管理密钥弹窗同样带 backdrop-filter，关闭态只 opacity:0
+   常驻渲染树，iOS Safari 底栏采样会重新出现那圈白。补进同一套退出合成。
+   遮罩淡出 .2s、弹窗淡出+位移 .2s，visibility 延迟到动画结束再翻，观感原样。 */
+#pcTokenOverlay.pc-edit-overlay,
+#pcTokenModal.pc-edit-modal,
+#pcEditOverlay.pc-edit-overlay,
+#pcEditModal.pc-edit-modal{ visibility:hidden; }
+#pcTokenOverlay.pc-edit-overlay.open,
+#pcTokenModal.pc-edit-modal.open,
+#pcEditOverlay.pc-edit-overlay.open,
+#pcEditModal.pc-edit-modal.open{ visibility:visible; }
+#pcTokenOverlay.pc-edit-overlay,
+#pcEditOverlay.pc-edit-overlay{ transition:opacity .2s ease, visibility 0s linear .2s; }
+#pcTokenOverlay.pc-edit-overlay.open,
+#pcEditOverlay.pc-edit-overlay.open{ transition:opacity .2s ease, visibility 0s; }
+#pcTokenModal.pc-edit-modal,
+#pcEditModal.pc-edit-modal{ transition:opacity .2s ease, transform .2s ease, visibility 0s linear .2s; }
+#pcTokenModal.pc-edit-modal.open,
+#pcEditModal.pc-edit-modal.open{ transition:opacity .2s ease, transform .2s ease, visibility 0s; }
+/* 不依赖过渡的保险：关闭态立刻摘掉 backdrop-filter。 */
+#pcTokenOverlay#pcTokenOverlay.pc-edit-overlay:not(.open),
+#pcEditOverlay#pcEditOverlay.pc-edit-overlay:not(.open){ -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
 </style></head>
 <body class="min-h-screen paper-bg text-base-content">
 <div id="bgOrbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
