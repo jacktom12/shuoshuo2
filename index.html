@@ -4797,17 +4797,31 @@ async function pcRequest(method, params = {}, body = null) {
   throw new Error('本地模式不支持该操作');
 }
 
-async function pcCopy(text, msg) {
+async function pcCopy(text, msg, btn) {
+  let ok = false;
+  // 先走现代剪贴板 API；被权限策略拒绝时降级到 textarea + execCommand
   try {
-    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
-    else {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; }
+  } catch {}
+  if (!ok) {
+    try {
       const ta = document.createElement('textarea');
       ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
       document.body.appendChild(ta); ta.focus(); ta.select();
-      document.execCommand('copy'); ta.remove();
-    }
-    wcToast(msg || '已复制');
-  } catch { wcToast('复制失败，请手动选中复制'); }
+      ok = !!document.execCommand('copy'); ta.remove();
+    } catch {}
+  }
+  if (!ok) { wcToast('复制失败，请手动选中复制'); return; }
+  wcToast(msg || '已复制');
+  // 按钮本身也给反馈：图标按钮只亮勾，文字按钮显示「已复制」
+  if (btn && btn.isConnected) {
+    const old = btn.innerHTML;
+    btn.innerHTML = btn.classList.contains('pc-icon-btn')
+      ? '<span class="iconify" data-icon="lucide:check"></span>'
+      : '<span class="iconify" data-icon="lucide:check"></span> 已复制';
+    btn.classList.add('is-copied');
+    setTimeout(() => { if (btn.isConnected) { btn.innerHTML = old; btn.classList.remove('is-copied'); } }, 1600);
+  }
 }
 
 function renderPcResult(res) {
@@ -4833,8 +4847,8 @@ function renderPcResult(res) {
     if (mobile) location.href = target;
     else window.open(target, '_blank', 'noopener,noreferrer');
   };
-  box.querySelector('#pcCopyUrlBtn').onclick = () => pcCopy(res.url, '链接已复制');
-  box.querySelector('#pcCopyCodeBtn').onclick = () => pcCopy(res.code, '口令已复制');
+  box.querySelector('#pcCopyUrlBtn').onclick = (e) => pcCopy(res.url, '链接已复制', e.currentTarget);
+  box.querySelector('#pcCopyCodeBtn').onclick = (e) => pcCopy(res.code, '口令已复制', e.currentTarget);
 }
 
 function renderPcCreated(item) {
@@ -4851,10 +4865,10 @@ function renderPcCreated(item) {
         <button class="pc-btn" id="pcCopyShareBtn" type="button"><span class="iconify" data-icon="mdi:link-variant"></span> 复制长链</button>
       </div>
     </div>`;
-  box.querySelector('#pcCopyCreatedBtn').onclick = () => pcCopy(item.code, '口令已复制');
+  box.querySelector('#pcCopyCreatedBtn').onclick = (e) => pcCopy(item.code, '口令已复制', e.currentTarget);
   const shortBtn = box.querySelector('#pcCopyShortBtn');
-  if (item.shortUrl) shortBtn.onclick = () => pcCopy(item.shortUrl, '短链已复制，粘到手机打开即可取链接');
-  box.querySelector('#pcCopyShareBtn').onclick = () => pcCopy(pcShareUrl(item.code), '长链已复制');
+  if (item.shortUrl) shortBtn.onclick = (e) => pcCopy(item.shortUrl, '短链已复制，打开即达资源', e.currentTarget);
+  box.querySelector('#pcCopyShareBtn').onclick = (e) => pcCopy(pcShareUrl(item.code), '长链已复制', e.currentTarget);
 }
 
 function renderPcShortCreated(item) {
@@ -4865,7 +4879,7 @@ function renderPcShortCreated(item) {
       <span class="pc-short-created-url">${escapeHtml(item.shortUrl || '')}</span>
       <button class="pc-btn pc-btn-main" id="pcCopyAnyShortBtn" type="button"><span class="iconify" data-icon="lucide:arrow-left-right"></span> 复制短链</button>
     </div>`;
-  box.querySelector('#pcCopyAnyShortBtn').onclick = () => pcCopy(item.shortUrl, '短链已复制');
+  box.querySelector('#pcCopyAnyShortBtn').onclick = (e) => pcCopy(item.shortUrl, '短链已复制', e.currentTarget);
 }
 
 function renderPcList() {
@@ -4896,12 +4910,12 @@ function renderPcList() {
     const item = pcCache.find(x => x.code === code);
     if (!item) return;
     const act = btn.dataset.act;
-    if (act === 'copy-code') return pcCopy(code, '口令已复制');
+    if (act === 'copy-code') return pcCopy(code, '口令已复制', btn);
     if (act === 'copy-short') {
       if (!item.shortUrl) { wcToast('这条口令还没有短链，编辑保存一次即可生成'); return; }
-      return pcCopy(item.shortUrl, '短链已复制');
+      return pcCopy(item.shortUrl, '短链已复制', btn);
     }
-    if (act === 'copy-link') return pcCopy(pcShareUrl(code), '长链已复制');
+    if (act === 'copy-link') return pcCopy(pcShareUrl(code), '长链已复制', btn);
     if (act === 'edit') {
       contentEl.querySelector('#pcUrlInput').value = item.url || '';
       contentEl.querySelector('#pcMobileUrlInput').value = item.mobileUrl && item.mobileUrl !== item.url ? item.mobileUrl : '';
@@ -4972,7 +4986,7 @@ function loadPasscodeView() {
           <input class="pc-input" id="pcCodeInput" type="text" maxlength="80" autocomplete="off" placeholder="粘贴 10 个中文字口令（或分享链接）"/>
           <button class="pc-btn pc-btn-main" id="pcRedeemBtn" type="button">兑换</button>
         </div>
-        <div class="pc-tip">也可以直接点开带 <code>?code=…</code> 的分享链接，手机打开本页会自动取链接。</div>
+        <div class="pc-tip">短链打开即达资源（PC 开链接、手机拉 App），不再经过口令页；长链 <code>?code=…</code> 仍会打开本页兑换。</div>
         <div id="pcResult"></div>
       </section>
       <section class="pc-card pc-admin">
@@ -14736,6 +14750,7 @@ html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-tex
 #popPanel#popPanel #popBody#popBody .pc-btn:active{ transform:translateY(1px); }
 #popPanel#popPanel #popBody#popBody .pc-btn:disabled{ opacity:.5; cursor:not-allowed; }
 #popPanel#popPanel #popBody#popBody .pc-btn-main{ background:var(--sp-accent) !important; color:var(--sp-on-ink) !important; border-color:transparent !important; }
+#popPanel#popPanel #popBody#popBody .pc-btn.is-copied{ color:var(--sp-accent) !important; border-color:var(--sp-accent) !important; }
 #popPanel#popPanel .pc-tip{ font-size:.76rem; color:var(--sp-muted); margin-top:8px; line-height:1.6; }
 #popPanel#popPanel .pc-tip code{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.92em; padding:1px 4px; border-radius:4px !important; background:var(--sp-soft); }
 #popPanel#popPanel .pc-result{ margin-top:12px; border:1px solid var(--sp-accent); border-radius:12px !important; padding:14px; background:var(--sp-soft); }
