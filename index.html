@@ -1309,15 +1309,15 @@ html:is([data-theme="dark"],[data-theme="halloween"]){--home-paper:#211b29;--hom
     <div class="feed-scroll" id="feedScroll">
       <figure class="feed-banner hidden" id="feedBanner">
         <div class="banner-media">
-          <img class="banner-art banner-art-dark" src="banner.jpg" alt="夜色里的发光森林：紫色树影之间，一条青绿色小溪蜿蜒流过，萤火点点" decoding="async" onerror="this.closest('.feed-banner').classList.add('hidden')">
-          <img class="banner-art banner-art-light" src="banner_light.png" alt="晨光里的森林溪流：绿树、粉紫花丛与洒落的光点" decoding="async" onerror="this.closest('.feed-banner').classList.add('hidden')">
+          <img class="banner-art banner-art-dark" src="night.png" alt="夜色海边：深蓝天空悬着一轮红月，橙红花海与静谧海面，一个白色线稿的人躺在潮水边" decoding="async" onerror="this.closest('.feed-banner').classList.add('hidden')">
+          <img class="banner-art banner-art-light" src="day.png" alt="黄昏海边：粉蓝天空与落日，紫色花海和粼粼海面，一个白色线稿的人躺在潮水边" decoding="async" onerror="this.closest('.feed-banner').classList.add('hidden')">
         </div>
         <figcaption>
           <span class="banner-avatar" aria-hidden="true">
             <img src="profile.png" alt="" width="56" height="56" decoding="async" onerror="this.closest('.banner-avatar').classList.add('hidden')">
           </span>
           <span class="banner-caption">
-            <span class="banner-line">树深时见鹿，溪午不闻钟。</span>
+            <span class="banner-line">我只是躺在那里，等风，也等一个没有尽头的明天。</span>
             <span class="banner-copy">©<span id="siteFooterYear"></span></span>
           </span>
           <span class="banner-mark" aria-hidden="true"></span>
@@ -12535,7 +12535,7 @@ html:is([data-theme="dark"],[data-theme="halloween"]){ --gl-menu:rgba(20,11,38,.
 </style>
 <style id="feed-banner">
 /* ============================================================
-   首页封面：第一条说说上方的一张横幅（banner.jpg，暗调魔法森林）
+   首页封面：第一条说说上方的一张横幅（day.png 浅色 / night.png 深色，同一构图的海边落日与红月夜）
    静态节点挂在 #feedScroll 里、#content 之前——不被列表 innerHTML 冲掉，
    只在 say 视图显示（switchView 控制 hidden），自然流里随说说一起滚走，刊头照旧吸顶。
    圆角/投影用双 id 权重压过整站那条 #mainScroll#mainScroll * 直角清零。
@@ -12550,7 +12550,7 @@ html:is([data-theme="dark"],[data-theme="halloween"]){ --gl-menu:rgba(20,11,38,.
   isolation:isolate;
   background:#0a0618;
   box-shadow:var(--gl-float);
-  aspect-ratio:2.55/1;
+  aspect-ratio:2.05/1;
   min-height:200px;
   animation:banner-in .7s cubic-bezier(.22,1,.36,1) both;
 }
@@ -12559,7 +12559,7 @@ html:is([data-theme="dark"],[data-theme="halloween"]){ --gl-menu:rgba(20,11,38,.
 }
 #mainScroll#mainScroll .feed-banner img{
   width:100%; height:100%; display:block;
-  object-fit:cover; object-position:center 42%;
+  object-fit:cover; object-position:center 46%;
   transform:scale(1.06);
   animation:banner-drift 36s ease-in-out infinite alternate;
 }
@@ -12580,10 +12580,11 @@ html:is([data-theme="dark"],[data-theme="halloween"]) #mainScroll#mainScroll .fe
   display:flex; align-items:flex-end; justify-content:flex-start; gap:12px;
   padding:14px 18px;
 }
-/* 题句 + 版权（©年份）排一行：句子在前，版权跟在后面，比句子淡一档。
-   flex:1 让题句吃掉头像与星标之间的空间，星标自然被顶到最右 */
+/* 题句 + 版权（©年份）内联排一行：句子在前，版权跟在后面，比句子淡一档。
+   flex:1 让题句吃掉头像与星标之间的空间，星标自然被顶到最右。
+   内部走普通行内流（不是 flex），长句在手机上才会自然折行，不会被卡片裁掉 */
 #mainScroll#mainScroll .feed-banner .banner-caption{
-  display:inline-flex; align-items:baseline; flex-wrap:wrap; gap:5px 10px;
+  display:block;
   flex:1 1 auto; min-width:0;
   transition:transform .5s cubic-bezier(.22,1,.36,1);
 }
@@ -12596,13 +12597,13 @@ html:is([data-theme="dark"],[data-theme="halloween"]) #mainScroll#mainScroll .fe
 #mainScroll#mainScroll .feed-banner .banner-copy{
   color:rgba(255,255,255,.62);
   font:400 11px/1.5 var(--font-num);
-  letter-spacing:.08em; white-space:nowrap;
+  letter-spacing:.08em; white-space:nowrap; margin-left:6px;
   text-shadow:0 1px 8px rgba(0,0,0,.55);
 }
 /* 左下角头像：题句让到它右边，形成「人 → 诗 → 年份」一条阅读线。
    profile.png 本身已经是圆的（四角是黑的），必须靠 50% 圆角容器裁掉黑角。
-   描边刻意不跟主题走白色：横幅大图在两套主题下是同一张暗调夜景，
-   圈要是跟着主题变暗/变彩，压在暗图上就糊掉了；跟着主题变的是外面那圈光晕 */
+   描边刻意不跟主题走白色：横幅大图深浅各是一张，圈要是跟着主题变暗/变彩，
+   压在画面上就糊掉了；跟着主题变的是外面那圈光晕 */
 #mainScroll#mainScroll .feed-banner .banner-avatar{
   flex:0 0 auto !important;
   width:56px !important; height:56px !important;
