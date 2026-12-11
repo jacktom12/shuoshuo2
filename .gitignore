@@ -6,3 +6,8 @@
 
 # wrangler 本地缓存
 .wrangler/
+
+# see 站前端工程
+see-web/node_modules/
+see-web/dist/
+see-web/.dev.vars

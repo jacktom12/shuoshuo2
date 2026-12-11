@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dim">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c2029" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>SEE · 短链资源库</title>
+    <script>
+      // 提前套用主题，避免首屏闪白
+      try {
+        var t = localStorage.getItem('see-theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
+    <!-- 页面令牌占位：由 Worker 在返回 HTML 时替换为 HMAC 签名令牌 -->
+    <script>
+      window.__SEE_TOKEN__ = "__SEE_TOKEN__";
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

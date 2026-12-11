@@ -1,0 +1,171 @@
+@import "tailwindcss";
+
+@plugin "daisyui" {
+  themes: dim --default, dark --prefersdark, light, cupcake, bumblebee, synthwave, dracula, nord, sunset, emerald, forest, business, winter, coffee, night, luxury, retro, pastel, halloween, cyberpunk, abyss, silk, caramellatte, autumn, lemonade, aqua, garden, fantasy, lofi, wireframe, cmyk, acid, black, valentine, corporate;
+}
+
+/* ---------- 自定义主题：延续原站的深蓝紫调 ---------- */
+@plugin "daisyui/theme" {
+  name: "see";
+  default: false;
+  color-scheme: dark;
+  --color-base-100: #121620;
+  --color-base-200: #10131c;
+  --color-base-300: #0b0d13;
+  --color-base-content: #e8ecf6;
+  --color-primary: #5b7cfa;
+  --color-primary-content: #ffffff;
+  --color-secondary: #9b6df7;
+  --color-secondary-content: #ffffff;
+  --color-accent: #45c95e;
+  --color-accent-content: #06120a;
+  --color-neutral: #1b2130;
+  --color-neutral-content: #e8ecf6;
+  --color-info: #56b6f0;
+  --color-info-content: #04121c;
+  --color-success: #45c95e;
+  --color-success-content: #06120a;
+  --color-warning: #d29955;
+  --color-warning-content: #1c1204;
+  --color-error: #e05c6f;
+  --color-error-content: #fff;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.625rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* ---------- 基础 ---------- */
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+code,
+kbd,
+pre,
+.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono",
+    monospace;
+}
+
+/* ---------- 滚动条 ---------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, currentColor 22%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, currentColor 20%, transparent);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, currentColor 35%, transparent);
+}
+
+/* ---------- 骨架屏微光扫过 ---------- */
+@keyframes see-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--color-base-content) 8%, transparent),
+    transparent
+  );
+  animation: see-shimmer 1.6s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
+}
+
+/* ---------- 卡片入场 ---------- */
+@keyframes see-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.see-rise {
+  animation: see-rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .see-rise {
+    animation: none;
+  }
+}
+
+/* ---------- 链接下划线 ---------- */
+.link-underline {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s ease;
+}
+
+.link-underline:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ---------- 数字徽标 ---------- */
+.count-badge {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 顶栏毛玻璃 ---------- */
+.glass-bar {
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+}
+
+/* ---------- 隐藏搜索框原生清除按钮（用自定义的清空按钮） ---------- */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
