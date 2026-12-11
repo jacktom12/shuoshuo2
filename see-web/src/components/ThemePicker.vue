@@ -5,6 +5,8 @@ import AppIcon from './AppIcon.vue'
 defineProps({
   themes: { type: Array, required: true },
   current: { type: String, required: true },
+  // down = 向下展开（顶栏）；up = 向上展开（抽屉底部）
+  placement: { type: String, default: 'down' },
 })
 
 const emit = defineEmits(['select'])
@@ -73,11 +75,12 @@ onBeforeUnmount(() => {
 
     <!--
       自己控制展开：daisyUI 的 dropdown 展开后会给触发器加 pointer-events:none，
-      二次点击触发器会失效，所以这里用 Vue 状态驱动 .dropdown-open。
+      二次点击触发器会失效，所以这里用 Vue 状态驱动展开。
     -->
     <div
       v-show="open"
-      class="absolute z-50 bottom-full left-0 mb-2 w-full rounded-box bg-base-100 border border-base-content/10 shadow-xl p-2 max-h-80 overflow-y-auto"
+      class="absolute z-50 w-64 max-w-[calc(100vw-2rem)] rounded-box bg-base-100 border border-base-content/10 shadow-xl p-2 max-h-80 overflow-y-auto"
+      :class="placement === 'up' ? 'bottom-full right-0 mb-2' : 'top-full right-0 mt-2'"
     >
       <div class="px-2 py-1.5 text-[11px] text-base-content/45">daisyUI 主题</div>
       <button
