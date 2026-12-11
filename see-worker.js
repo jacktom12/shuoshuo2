@@ -189,8 +189,12 @@ var LABEL = { all: '全部', movie: '电影', tv: '电视剧', file: '文件' };
 /* ---------- 豆瓣直达：沿用「看过/想看」的同款思路 ---------- */
 var dbCache = {}, dbMissed = {};
 try { dbCache = JSON.parse(localStorage.getItem('see-douban-ids') || '{}') || {}; } catch (e) {}
+/* 名称常带「1080P内封字幕全6集 电视剧」这类后缀，豆瓣只认第一个空格前的正经片名 */
+function dbTitle(it) {
+  return String((it && it.name) || '').trim().replace('　', ' ').split(' ')[0];
+}
 function dbKey(it) {
-  var name = (it && it.name) || '';
+  var name = dbTitle(it);
   var y = (name.match(/(19|20)[0-9]{2}/) || [''])[0];
   return name + '|' + y;
 }
@@ -209,15 +213,16 @@ function dbResolved(it) {
   return id ? dbLaunch('https://movie.douban.com/subject/' + id + '/') : null;
 }
 function dbFallback(it) {
-  return 'https://search.douban.com/movie/subject_search?search_text=' + encodeURIComponent((it && it.name) || '');
+  return 'https://search.douban.com/movie/subject_search?search_text=' + encodeURIComponent(dbTitle(it));
 }
 async function dbResolve(it) {
   var direct = dbResolved(it);
   if (direct) return direct;
   if (dbMissed[dbKey(it)]) return dbFallback(it);
   try {
-    var year = (((it && it.name) || '').match(/(19|20)[0-9]{2}/) || [''])[0];
-    var params = '?q=' + encodeURIComponent((it && it.name) || '') + '&year=' + encodeURIComponent(year);
+    var title = dbTitle(it);
+    var year = (title.match(/(19|20)[0-9]{2}/) || [''])[0];
+    var params = '?q=' + encodeURIComponent(title) + '&year=' + encodeURIComponent(year);
     var r = await fetch('/api/douban' + params, { headers: { 'X-Page-Token': PAGE_TOKEN } });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     var d = await r.json();
@@ -358,10 +363,11 @@ $('nav').addEventListener('click', function (e) {
   var btn = e.target.closest('.nav-item');
   if (!btn) return;
   state.cat = btn.dataset.cat;
-  state.q = ''; $('q').value = '';
+  // 搜索框有关键词时切分类：带着关键词在新分类里继续找；没关键词才是普通列表
+  state.q = $('q').value.trim();
   Array.prototype.forEach.call(document.querySelectorAll('.nav-item'), function (b) { b.classList.toggle('active', b === btn); });
-  $('title').textContent = LABEL[state.cat];
-  $('subtitle').textContent = '按添加时间排序 · 每页 10 条';
+  $('title').textContent = state.q ? '搜索结果' : LABEL[state.cat];
+  $('subtitle').textContent = state.q ? '仅在当前分类内搜索' : '按添加时间排序 · 每页 10 条';
   load(true);
 });
 $('more').addEventListener('click', function () { if (!this.disabled) load(false); });
