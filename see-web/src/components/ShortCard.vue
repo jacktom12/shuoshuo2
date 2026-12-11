@@ -85,7 +85,12 @@ function fmt(iso) {
               @click="emit('douban', item)"
               @pointerenter="emit('prefetch-douban', item)"
             >
-              <AppIcon name="book-open" :size="17" />
+              <AppIcon
+                name="douban"
+                view-box="0 0 48 48"
+                :size="19"
+                :stroke="2"
+              />
             </button>
           </template>
           <a
