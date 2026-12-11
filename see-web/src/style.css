@@ -162,6 +162,20 @@ pre,
   -webkit-backdrop-filter: blur(12px) saturate(1.4);
 }
 
+/*
+  移动端顶栏不用毛玻璃：
+  iOS Safari 的工具栏取色只认「不透明实色」的 background-color，
+  半透明 + backdrop-filter 的顶栏既采不到正确颜色，其 backdrop-filter
+  还会持续参与合成、干扰底栏背景采样（页面出现一块糊掉的区域）。
+*/
+@media (max-width: 1023px) {
+  .glass-bar {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--color-base-300);
+  }
+}
+
 /* ---------- 隐藏搜索框原生清除按钮（用自定义的清空按钮） ---------- */
 input[type="search"]::-webkit-search-cancel-button,
 input[type="search"]::-webkit-search-decoration {
@@ -233,7 +247,98 @@ input[type="search"]::-webkit-search-decoration {
   border-left: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
 }
 
-/* 竖排（移动端抽屉）时项间距更松 */
+/* ---------- 竖排（移动端抽屉）时项间距更松 */
 .see-menu.menu-vertical > li > button {
   padding-block: 0.6rem;
+}
+
+/* ============================================================
+   iOS Safari 适配
+   1) 输入框 font-size < 16px 时，聚焦会被 Safari 强制放大整页 → 统一 16px 兜底
+   2) 底部地址栏区域的纯色块 → 根层改 100dvh + 底边单独贴一条取色条
+   ============================================================ */
+
+/* 输入框 16px 兜底：iOS Safari 聚焦时 font-size < 16px 会自动放大页面 */
+.see-search-input,
+.see-search-input:focus {
+  font-size: 16px !important;
+}
+
+/* 根层用动态视口高度：100vh 在 iOS 含地址栏高度，会在底部留一段可滚动的纯色空气 */
+html,
+body,
+#app {
+  min-height: 100dvh;
+  /* Safari 26+ 的地址栏/工具栏是玻璃层，会实时透出后面的页面像素；
+     根层显式写不透明实色，别留 transparent */
+  background-color: var(--color-base-300);
+}
+
+/* iOS 安全区：顶栏避开刘海/状态栏，内容避开底部 Home 指示条 */
+.see-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.see-main {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.5rem);
+}
+
+/*
+  底部贴边取色条（iOS 26 工具栏自动取色用）：
+  Safari 从「贴视口边缘、满宽、不透明实色」的 fixed 元素推导工具栏底色。
+  只给底边放这一条，不动 html/body 的全局色 —— 上下两条边是各自独立的，
+  用全局色会把顶部状态栏也一起染脏。
+  高度 ≥3px、宽 100%、不透明，pointer-events:none 不吃点击。
+*/
+.see-bottom-tint {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 6px;
+  background-color: var(--color-base-300);
+  pointer-events: none;
+  z-index: 1;
+}
+
+@media (min-width: 1024px) {
+  /* PC 没有浏览器 chrome，不需要这条 */
+  .see-bottom-tint {
+    display: none;
+  }
+}
+
+/* ---------- 抽屉开合动画 ---------- */
+@keyframes see-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes see-slide-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.see-fade-in {
+  animation: see-fade-in 0.2s ease both;
+}
+
+.see-slide-in {
+  animation: see-slide-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .see-fade-in,
+  .see-slide-in {
+    animation: none;
+  }
 }

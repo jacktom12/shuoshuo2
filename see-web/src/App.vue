@@ -45,7 +45,7 @@ function onPrefetchDouban(item) {
   <div class="min-h-screen bg-base-300 text-base-content flex flex-col">
     <!-- ============ 顶部固定栏 ============ -->
     <header
-      class="sticky top-0 z-30 glass-bar bg-base-300/85 border-b border-base-content/10"
+      class="see-header sticky top-0 z-30 glass-bar bg-base-300/85 border-b border-base-content/10"
     >
       <!-- 第一行：品牌 + 搜索 + 主题 -->
       <div class="px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-3">
@@ -81,7 +81,7 @@ function onPrefetchDouban(item) {
             v-model="q"
             type="search"
             autocomplete="off"
-            class="grow bg-transparent text-sm outline-none w-full"
+            class="see-search-input grow bg-transparent outline-none w-full"
             placeholder="搜索名称 / 短链 / 目标网址 / 类别"
           />
           <button
@@ -120,7 +120,7 @@ function onPrefetchDouban(item) {
     </header>
 
     <!-- ============ 内容区 ============ -->
-    <main class="flex-1 px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+    <main class="see-main flex-1 px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
       <!-- 标题行 -->
       <div class="flex items-baseline gap-3 mb-4">
         <h1 class="text-lg sm:text-xl font-bold tracking-tight">{{ title }}</h1>
@@ -175,19 +175,13 @@ function onPrefetchDouban(item) {
     </main>
 
     <!-- ============ 移动端抽屉 ============ -->
-    <div
-      class="fixed inset-0 z-40 lg:hidden"
-      :class="drawerOpen ? '' : 'pointer-events-none'"
-    >
-      <div
-        class="absolute inset-0 bg-black/50 transition-opacity duration-200"
-        :class="drawerOpen ? 'opacity-100' : 'opacity-0'"
-        @click="drawerOpen = false"
-      ></div>
-      <aside
-        class="absolute left-0 top-0 h-full w-72 max-w-[85vw] bg-base-200 border-r border-base-content/10 flex flex-col transition-transform duration-200"
-        :class="drawerOpen ? 'translate-x-0' : '-translate-x-full'"
-      >
+    <!--
+      用 v-show 而非 opacity：iOS Safari 会把「贴边 + 满宽 + 有背景色」的元素
+      当成工具栏取色源，只写 opacity:0 仍会被采样；display:none 才彻底退出。
+    -->
+    <div v-show="drawerOpen" class="fixed inset-0 z-40 lg:hidden">
+      <div class="absolute inset-0 bg-black/50 see-fade-in" @click="drawerOpen = false"></div>
+      <aside class="absolute left-0 top-0 h-full w-72 max-w-[85vw] bg-base-200 border-r border-base-content/10 flex flex-col see-slide-in">
         <div class="flex items-center gap-3 px-5 h-16 border-b border-base-content/10 shrink-0">
           <span
             class="w-9 h-9 rounded-xl grid place-items-center text-white bg-gradient-to-br from-primary to-secondary"
@@ -236,5 +230,8 @@ function onPrefetchDouban(item) {
         </div>
       </aside>
     </div>
+
+    <!-- iOS 底栏取色条（见 style.css 说明） -->
+    <div class="see-bottom-tint" aria-hidden="true"></div>
   </div>
 </template>

@@ -45,8 +45,43 @@ const current = ref('see')
 
 function apply(theme) {
   document.documentElement.setAttribute('data-theme', theme)
-  const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', getComputedStyle(document.body).backgroundColor)
+  syncThemeColor()
+}
+
+/**
+ * iOS 状态栏/地址栏配色：theme-color 跟随站点主题走（不是系统深浅色）。
+ * 站点主题由 localStorage 控制，可能跟系统深浅相反，所以不能写死两条
+ * prefers-color-scheme 的 meta，否则会出现「系统浅色 + 站点深色」时顶栏发白。
+ *
+ * daisyUI 主题用 oklch() 定义，getComputedStyle 返回的是 oklch(...) 而不是 rgb(...)，
+ * 所以走 canvas 换算成真实 RGB（对所有颜色格式都成立）。
+ */
+function syncThemeColor() {
+  const meta = document.getElementById('metaThemeColor')
+  if (!meta) return
+  try {
+    const probe = document.createElement('div')
+    probe.style.cssText =
+      'position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden;background-color:var(--color-base-300)'
+    document.body.appendChild(probe)
+    const css = getComputedStyle(probe).backgroundColor
+    probe.remove()
+
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = css
+    ctx.fillRect(0, 0, 1, 1)
+    const d = ctx.getImageData(0, 0, 1, 1).data
+    const hex =
+      '#' +
+      [d[0], d[1], d[2]]
+        .map((v) => v.toString(16).padStart(2, '0'))
+        .join('')
+    meta.setAttribute('content', hex)
+  } catch (e) {
+    /* 读不到就保持原值 */
+  }
 }
 
 export function useTheme() {

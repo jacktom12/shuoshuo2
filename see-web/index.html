@@ -2,8 +2,12 @@
 <html lang="zh-CN" data-theme="dim">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#1c2029" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <!-- iOS 状态栏/地址栏配色：只留一条，由 JS 跟随站点主题写（见 useTheme.js） -->
+    <meta name="theme-color" content="#1c1c1e" id="metaThemeColor" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>SEE · 短链资源库</title>
     <script>
@@ -11,6 +15,30 @@
       try {
         var t = localStorage.getItem('see-theme');
         if (t) document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+      // iOS 地址栏配色：主题定了就把 theme-color 一起跟上（避免刷新后地址栏配色慢一拍）
+      // daisyUI 主题用 oklch() 定义，getComputedStyle 返回 oklch(...)，
+      // 要靠 canvas 换算成真实 RGB，正则匹配 rgb() 会失手。
+      try {
+        var probe = document.createElement('div');
+        probe.style.cssText =
+          'position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden;background-color:var(--color-base-300)';
+        document.documentElement.appendChild(probe);
+        var css = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        var cv = document.createElement('canvas');
+        cv.width = cv.height = 1;
+        var g = cv.getContext('2d');
+        g.fillStyle = css;
+        g.fillRect(0, 0, 1, 1);
+        var d = g.getImageData(0, 0, 1, 1).data;
+        var meta = document.getElementById('metaThemeColor');
+        if (meta) {
+          meta.setAttribute(
+            'content',
+            '#' + [d[0], d[1], d[2]].map(function (v) { return v.toString(16).padStart(2, '0'); }).join('')
+          );
+        }
       } catch (e) {}
     </script>
     <!-- 页面令牌占位：由 Worker 在返回 HTML 时替换为 HMAC 签名令牌 -->
