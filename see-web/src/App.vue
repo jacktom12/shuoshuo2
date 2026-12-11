@@ -47,7 +47,7 @@ function onPrefetchDouban(item) {
     <header
       class="see-header sticky top-0 z-30 glass-bar bg-base-300/85 border-b border-base-content/10"
     >
-      <!-- 第一行：品牌 + 搜索 + 主题 -->
+      <!-- 第一行：品牌 + 菜单 + 搜索 + 主题 -->
       <div class="px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-3">
         <!-- 移动端菜单按钮 -->
         <button
@@ -71,6 +71,17 @@ function onPrefetchDouban(item) {
             <span class="block text-[11px] text-base-content/45">短链资源库</span>
           </span>
         </a>
+
+        <!-- 分类菜单（PC 端与搜索框同排；移动端竖排放抽屉） -->
+        <div class="hidden lg:flex shrink-0 ml-4">
+          <CategoryMenu
+            :cats="CATS"
+            :active="cat"
+            :counts="counts"
+            horizontal
+            @change="setCat"
+          />
+        </div>
 
         <!-- 搜索 -->
         <label
@@ -99,22 +110,13 @@ function onPrefetchDouban(item) {
         <div class="hidden lg:block shrink-0">
           <ThemePicker :themes="themes" :current="theme" @select="(t) => (theme = t)" />
         </div>
-      </div>
 
-      <!-- 第二行：daisyUI Menu（PC 横排，移动端竖排放抽屉） -->
-      <div class="hidden lg:block px-4 sm:px-6 lg:px-8 pb-2">
-        <div class="flex items-center gap-4">
-          <CategoryMenu
-            :cats="CATS"
-            :active="cat"
-            :counts="counts"
-            horizontal
-            @change="setCat"
-          />
-          <div class="ml-auto flex items-center gap-2 text-[11px] text-base-content/40">
-            <span class="w-2 h-2 rounded-full bg-success shadow-[0_0_0_3px] shadow-success/20"></span>
-            数据已连接 · 线上库
-          </div>
+        <!-- 状态（PC 端放顶栏最右） -->
+        <div
+          class="hidden lg:flex items-center gap-2 shrink-0 pl-2 text-[11px] text-base-content/40"
+        >
+          <span class="w-2 h-2 rounded-full bg-success shadow-[0_0_0_3px] shadow-success/20"></span>
+          数据已连接 · 线上库
         </div>
       </div>
     </header>

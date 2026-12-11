@@ -29,8 +29,8 @@ const emit = defineEmits(['change'])
         <span>{{ c.label }}</span>
         <span
           v-if="showCounts"
-          class="badge badge-sm count-badge"
-          :class="active === c.id ? 'badge-primary' : 'badge-ghost'"
+          class="badge badge-sm count-badge badge-ghost"
+          :class="active === c.id ? 'menu-active-badge' : ''"
         >
           {{ counts[c.id] || 0 }}
         </span>

@@ -219,17 +219,18 @@ input[type="search"]::-webkit-search-decoration {
 .see-menu > li > button .badge {
   justify-self: end;
   font-weight: 600;
-  min-width: 1.35rem;
-  height: 1.2rem;
-  padding-inline: 0.35rem;
-  font-size: 0.68rem;
+  min-width: 1.5rem !important;
+  height: 1.3rem !important;
+  padding-inline: 0.4rem !important;
+  font-size: 0.75rem !important;
+  line-height: 1;
 }
 
 /* 选中项徽章用描边，避免实心块糊住数字 */
-.see-menu > li > button.menu-active .badge {
-  background-color: color-mix(in oklab, var(--color-primary) 18%, transparent);
+.see-menu > li > button.menu-active .menu-active-badge {
+  background-color: color-mix(in oklab, var(--color-primary) 22%, transparent);
   color: var(--color-primary);
-  border: 1px solid color-mix(in oklab, var(--color-primary) 45%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-primary) 50%, transparent);
 }
 
 /* 竖排时菜单项铺满，徽章才能推到最右 */
@@ -242,9 +243,16 @@ input[type="search"]::-webkit-search-decoration {
   width: 100%;
 }
 
-/* 横排时菜单项之间加分隔线 */
+/* 横排时菜单项之间加分隔线（顶栏里更淡） */
 .see-menu.menu-horizontal > li + li {
-  border-left: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  border-left: 1px solid color-mix(in oklab, var(--color-base-content) 8%, transparent);
+}
+
+/* 顶栏内横排：更紧凑 */
+.see-menu.menu-horizontal > li > button {
+  padding-block: 0.3rem;
+  padding-inline: 0.7rem;
+  border-radius: 0.6rem;
 }
 
 /* ---------- 竖排（移动端抽屉）时项间距更松 */
