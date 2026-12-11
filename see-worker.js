@@ -157,7 +157,7 @@ button,input{font:inherit}
   </aside>
   <main class="main">
     <div class="top">
-      <div><h1 id="title">电影</h1><p id="subtitle">按添加时间排序 · 每页 10 条</p></div>
+      <div><h1 id="title">电影</h1></div>
       <label class="search">${icon('search')}<input id="q" type="search" autocomplete="off" placeholder="搜索名称 / 短链 / 目标网址 / 类别"/></label>
     </div>
     <div class="list" id="list"></div>
@@ -295,7 +295,9 @@ function visibleRows() {
 }
 function syncMore() {
   var btn = $('more');
-  btn.hidden = state.offset >= state.total;
+  var loaded = visibleRows().length;
+  var catTotal = state.counts[state.cat] || 0;
+  btn.hidden = !(state.offset < state.total && loaded < catTotal);
   btn.disabled = false;
   btn.textContent = '加载更多';
   btn.classList.remove('done');
@@ -349,7 +351,7 @@ function load(reset) {
     })
     .catch(function (e) {
       if (e.message.indexOf('403') >= 0) { location.reload(); return; }
-      $('subtitle').textContent = '读取失败：' + e.message;
+      $('title').textContent = '读取失败';
     })
     .finally(function () { state.loading = false; syncMore(); });
 }
@@ -359,7 +361,6 @@ $('nav').addEventListener('click', function (e) {
   state.cat = btn.dataset.cat;
   Array.prototype.forEach.call(document.querySelectorAll('.nav-item'), function (b) { b.classList.toggle('active', b === btn); });
   $('title').textContent = state.q ? '搜索结果' : LABEL[state.cat];
-  $('subtitle').textContent = state.q ? '全量搜索 · 左侧筛选结果' : '按添加时间排序 · 每页 10 条';
   render();
 });
 $('more').addEventListener('click', function () { if (!this.disabled) load(false); });
@@ -369,7 +370,6 @@ $('q').addEventListener('input', function (e) {
   timer = setTimeout(function () {
     state.q = e.target.value.trim();
     $('title').textContent = state.q ? '搜索结果' : LABEL[state.cat];
-    $('subtitle').textContent = state.q ? '全量搜索 · 左侧筛选结果' : '按添加时间排序 · 每页 10 条';
     load(true);
   }, 260);
 });
