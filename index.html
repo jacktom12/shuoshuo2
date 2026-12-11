@@ -1487,6 +1487,24 @@ html:is([data-theme="dark"],[data-theme="halloween"]){--home-paper:#211b29;--hom
     <button class="pc-btn pc-btn-main" id="pcEditSave" type="button">保存修改</button>
   </footer>
 </div>
+<!-- ============ 短链编辑弹窗：只改名称和类别，短码与目标链接不变 ============ -->
+<div class="pc-edit-overlay" id="pcShortEditOverlay"></div>
+<div aria-label="编辑短链" aria-modal="true" class="pc-edit-modal" id="pcShortEditModal" role="dialog">
+  <header class="pc-edit-head">
+    <span class="iconify" data-icon="lucide:pencil"></span>
+    <b>编辑短链</b>
+    <code class="pc-edit-code" id="pcShortEditCode"></code>
+    <button aria-label="关闭编辑" class="pc-edit-close" id="pcShortEditClose" type="button"><span class="iconify" data-icon="lucide:x"></span></button>
+  </header>
+  <div class="pc-edit-body">
+    <label class="pc-field"><span>短链名称</span><input class="pc-input" id="pcShortEditName" type="text" maxlength="60" autocomplete="off" placeholder="给这条短链起个名字"/></label>
+    <label class="pc-field"><span>类别</span><select class="pc-input" id="pcShortEditCategory"><option value="movie">电影</option><option value="tv">电视剧</option><option value="file">文件</option></select></label>
+  </div>
+  <footer class="pc-edit-foot">
+    <button class="pc-btn" id="pcShortEditCancel" type="button">取消</button>
+    <button class="pc-btn pc-btn-main" id="pcShortEditSave" type="button">保存修改</button>
+  </footer>
+</div>
 <script>
 /* ============================================================
    配置 & 环境检测
@@ -4761,6 +4779,15 @@ function pcNormalize(v) {
 const pcValid = (c) => /^[\u4e00-\u9fa5]{10}$/.test(c);
 const pcShareUrl = (code) => location.origin + location.pathname + '?code=' + encodeURIComponent(code);
 const PC_SHORT_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
+const PC_SHORT_CATEGORIES = ['movie', 'tv', 'file'];
+const PC_CATEGORY_LABEL = { movie: '电影', tv: '电视剧', file: '文件' };
+const pcShortMeta = (b = {}) => {
+  const category = String(b.category || '');
+  return {
+    name: String(b.name || '').trim().slice(0, 60),
+    category: PC_SHORT_CATEGORIES.includes(category) ? category : '',
+  };
+};
 const pcShortUrl = (sc) => location.origin + '/s/' + sc;
 function pcGenShort(list = []) {
   const rnd = new Uint8Array(5);
@@ -4781,8 +4808,9 @@ function pcShortMap() {
   try { const v = JSON.parse(localStorage.getItem('mock-shortlinks') || '{}'); return v && typeof v === 'object' ? v : {}; }
   catch { return {}; }
 }
-function pcSaveShortMock(sc, url) {
-  const map = pcShortMap(); map[sc] = { url, created: new Date().toISOString() };
+function pcSaveShortMock(sc, url, meta = {}) {
+  const map = pcShortMap();
+  map[sc] = { url, created: new Date().toISOString(), ...pcShortMeta(meta) };
   localStorage.setItem('mock-shortlinks', JSON.stringify(map));
 }
 function pcGenMock(list) {
@@ -4820,7 +4848,7 @@ async function pcRequest(method, params = {}, body = null) {
       const url = String((v && v.url) || '');
       let owner = '';
       try { owner = new URL(url).searchParams.get('code') || ''; } catch {}
-      return { shortCode: sc, shortUrl: pcShortUrl(sc), url, owner, created: (v && v.created) || '', hits: Number(v && v.hits) || 0 };
+      return { shortCode: sc, shortUrl: pcShortUrl(sc), url, owner, created: (v && v.created) || '', hits: Number(v && v.hits) || 0, ...pcShortMeta(v) };
     }).sort((a, b) => String(b.created).localeCompare(String(a.created)));
     return { data, total: data.length };
   }
@@ -4869,8 +4897,19 @@ async function pcRequest(method, params = {}, body = null) {
     if (body.action === 'shorten') {
       const map = pcShortMap();
       const sc = pcGenShort(Object.keys(map));
-      pcSaveShortMock(sc, body.url);
-      return { shortCode: sc, shortUrl: pcShortUrl(sc), url: body.url };
+      const meta = pcShortMeta(body);
+      pcSaveShortMock(sc, body.url, meta);
+      return { shortCode: sc, shortUrl: pcShortUrl(sc), url: body.url, ...meta };
+    }
+    if (body.action === 'editShort') {
+      const sc = String(body.shortCode || '');
+      if (!sc) throw new Error('缺少短码');
+      const map = pcShortMap();
+      if (!map[sc]) throw new Error('短链不存在');
+      const meta = pcShortMeta(body);
+      Object.assign(map[sc], meta);
+      localStorage.setItem('mock-shortlinks', JSON.stringify(map));
+      return { ok: true, shortCode: sc, ...meta };
     }
   }
   throw new Error('本地模式不支持该操作');
@@ -4953,9 +4992,11 @@ function renderPcCreated(item) {
 function renderPcShortCreated(item) {
   const box = contentEl.querySelector('#pcShortCreated');
   if (!box || !item) return;
+  const name = String(item.name || '').trim();
+  const cat = PC_CATEGORY_LABEL[item.category] || '';
   box.innerHTML = `
     <div class="pc-short-created">
-      <span class="pc-short-created-url">${escapeHtml(item.shortUrl || '')}</span>
+      <span class="pc-short-created-url">${name ? `<b class="pc-short-name">${escapeHtml(name)}</b>` : ''}${cat ? `<em class="pc-short-cat">${escapeHtml(cat)}</em>` : ''}${escapeHtml(item.shortUrl || '')}</span>
       <button class="pc-btn pc-btn-main" id="pcCopyAnyShortBtn" type="button"><span class="iconify" data-icon="lucide:arrow-left-right"></span> 复制短链</button>
     </div>`;
   box.querySelector('#pcCopyAnyShortBtn').onclick = (e) => pcCopy(item.shortUrl, '短链已复制', e.currentTarget);
@@ -5011,6 +5052,7 @@ function renderPcList() {
 }
 
 let pcShortCache = [];
+let pcShortQuery = '';
 const pcShortTime = (iso) => {
   const d = new Date(iso || '');
   if (isNaN(d.getTime())) return '';
@@ -5024,20 +5066,32 @@ function renderPcShortList() {
     box.innerHTML = `<div class="pc-empty">${pcAdminLocked() ? '输入管理密钥后可查看与操作。' : '还没有短链，先生成一条。'}</div>`;
     return;
   }
-  box.innerHTML = pcShortCache.map(it => {
+  const q = pcShortQuery.trim().toLowerCase();
+  const rows = !q ? pcShortCache : pcShortCache.filter(it => [
+    it.name, it.shortCode, it.shortUrl, it.url, it.goUrl, PC_CATEGORY_LABEL[it.category],
+  ].some(v => String(v || '').toLowerCase().includes(q)));
+  if (!rows.length) {
+    box.innerHTML = `<div class="pc-empty">没有匹配的短链</div>`;
+    return;
+  }
+  box.innerHTML = rows.map(it => {
     const owner = String(it.owner || '');
     const kind = owner ? `口令「${escapeHtml(owner)}」分享页` : '任意网址';
+    const cat = PC_CATEGORY_LABEL[it.category] || '';
+    const name = String(it.name || '').trim();
     const created = pcShortTime(it.created);
-    const meta = [kind, created, `点击 ${Number(it.hits) || 0} 次`].filter(Boolean).join(' · ');
+    const meta = [cat ? `类别 ${escapeHtml(cat)}` : '', kind, created, `点击 ${Number(it.hits) || 0} 次`].filter(Boolean).join(' · ');
     const target = it.goUrl || it.url || '';
     return `
     <div class="pc-item pc-short-row" data-sc="${escapeHtml(it.shortCode || '')}">
       <div class="pc-item-main">
+        ${name ? `<div class="pc-short-name">${escapeHtml(name)}</div>` : ''}
         <a class="pc-short-link" href="${escapeHtml(it.shortUrl || '#')}" target="_blank" rel="noopener noreferrer">${escapeHtml(it.shortUrl || '')}</a>
         <div class="pc-item-meta">${meta}</div>
         <div class="pc-item-url">${escapeHtml(target)}</div>
       </div>
       <div class="pc-item-acts">
+        <button class="pc-icon-btn" type="button" data-act="edit" title="编辑名称和类别" aria-label="编辑名称和类别"><span class="iconify" data-icon="lucide:pencil"></span></button>
         <button class="pc-icon-btn" type="button" data-act="copy-short" title="复制短链" aria-label="复制短链"><span class="iconify" data-icon="lucide:arrow-left-right"></span></button>
         <button class="pc-icon-btn" type="button" data-act="copy-target" title="复制目标链接" aria-label="复制目标链接"><span class="iconify" data-icon="mdi:link-variant"></span></button>
         <button class="pc-icon-btn" type="button" data-act="delete" title="删除短链" aria-label="删除短链"><span class="iconify" data-icon="lucide:trash-2"></span></button>
@@ -5053,6 +5107,7 @@ function renderPcShortList() {
     const item = pcShortCache.find(x => x.shortCode === sc);
     if (!item) return;
     const act = btn.dataset.act;
+    if (act === 'edit') { pcOpenShortEdit(sc); return; }
     if (act === 'copy-short') return pcCopy(item.shortUrl, '短链已复制', btn);
     if (act === 'copy-target') return pcCopy(item.goUrl || item.url || '', '目标链接已复制', btn);
     if (act === 'delete') {
@@ -5197,6 +5252,43 @@ async function pcSaveEdit() {
   });
 })();
 
+function pcOpenShortEdit(sc) {
+  const item = pcShortCache.find(x => x.shortCode === sc);
+  if (!item) return;
+  document.getElementById('pcShortEditCode').textContent = sc;
+  document.getElementById('pcShortEditName').value = String(item.name || '');
+  document.getElementById('pcShortEditCategory').value = PC_SHORT_CATEGORIES.includes(item.category) ? item.category : 'movie';
+  document.getElementById('pcShortEditOverlay').classList.add('open');
+  document.getElementById('pcShortEditModal').classList.add('open');
+}
+function pcCloseShortEdit() {
+  document.getElementById('pcShortEditOverlay').classList.remove('open');
+  document.getElementById('pcShortEditModal').classList.remove('open');
+}
+async function pcSaveShortEdit() {
+  const sc = document.getElementById('pcShortEditCode').textContent.trim();
+  const name = document.getElementById('pcShortEditName').value.trim();
+  const category = document.getElementById('pcShortEditCategory').value;
+  const btn = document.getElementById('pcShortEditSave');
+  btn.disabled = true; btn.textContent = '保存中…';
+  try {
+    await pcRequest('POST', {}, { action: 'editShort', shortCode: sc, name, category });
+    pcCloseShortEdit();
+    await refreshPcShortList();
+    wcToast('短链名称与类别已保存');
+  } catch (e) { wcToast(`保存失败：${e.message}`); }
+  finally { btn.disabled = false; btn.textContent = '保存修改'; }
+}
+(function initPcShortEditModal() {
+  document.getElementById('pcShortEditClose').onclick = pcCloseShortEdit;
+  document.getElementById('pcShortEditCancel').onclick = pcCloseShortEdit;
+  document.getElementById('pcShortEditSave').onclick = pcSaveShortEdit;
+  document.getElementById('pcShortEditOverlay').onclick = pcCloseShortEdit;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('pcShortEditModal').classList.contains('open')) pcCloseShortEdit();
+  });
+})();
+
 async function refreshPcList() {
   if (pcAdminLocked()) { pcCache = []; renderPcList(); return; }
   try {
@@ -5229,6 +5321,7 @@ async function pcRedeem() {
 }
 
 function loadPasscodeView() {
+  pcShortQuery = '';
   contentEl.innerHTML = `
     <div class="pc-view">
       <div class="pc-lead">
@@ -5268,6 +5361,8 @@ function loadPasscodeView() {
             </div>
             <input type="radio" name="pc_admin_tabs" class="tab" aria-label="网址短链" ${pcAdminTab === 2 ? 'checked' : ''}/>
             <div class="tab-content pc-admin-tab-content">
+              <label class="pc-field"><span>类别</span><select class="pc-input" id="pcShortCategory"><option value="movie">电影</option><option value="tv">电视剧</option><option value="file">文件</option></select></label>
+              <label class="pc-field"><span>短链名称（可选）</span><input class="pc-input" id="pcShortNameInput" type="text" maxlength="60" autocomplete="off" placeholder="给这条短链起个名字"/></label>
               <div class="pc-row">
                 <input class="pc-input" id="pcAnyUrlInput" type="text" autocomplete="off" placeholder="粘贴任意 https:// 网址"/>
                 <button class="pc-btn pc-magic-btn" id="pcShortenBtn" type="button" title="生成短链" aria-label="生成短链" ${pcAdminLocked() ? 'disabled' : ''}><span class="iconify" data-icon="keyline-icons:wand-sparkles-sharp-duotone"></span></button>
@@ -5277,6 +5372,7 @@ function loadPasscodeView() {
             <input type="radio" name="pc_admin_tabs" class="tab" aria-label="短链列表" ${pcAdminTab === 3 ? 'checked' : ''}/>
             <div class="tab-content pc-admin-tab-content">
               <div class="pc-list-head"><span>已生成短链</span><button class="pc-btn" id="pcShortRefreshBtn" type="button" ${pcAdminLocked() ? 'disabled' : ''}>刷新列表</button></div>
+              <input class="pc-input pc-short-search" id="pcShortSearchInput" type="search" autocomplete="off" placeholder="搜索名称 / 网址 / 短码 / 类别"/>
               <div id="pcShortList"></div>
             </div>
           </div>
@@ -5329,14 +5425,22 @@ function loadPasscodeView() {
   };
   contentEl.querySelector('#pcRefreshBtn').onclick = refreshPcList;
   contentEl.querySelector('#pcShortRefreshBtn').onclick = refreshPcShortList;
+  contentEl.querySelector('#pcShortSearchInput').addEventListener('input', e => {
+    pcShortQuery = e.target.value;
+    renderPcShortList();
+  });
   contentEl.querySelector('#pcShortenBtn').onclick = async () => {
     if (pcAdminLocked()) { wcToast('请先输入管理密钥'); return; }
     const btn = contentEl.querySelector('#pcShortenBtn');
     const url = contentEl.querySelector('#pcAnyUrlInput').value.trim();
     if (!/^https?:\/\//i.test(url)) { wcToast('请填写 http(s) 开头的网址'); return; }
+    const meta = pcShortMeta({
+      name: contentEl.querySelector('#pcShortNameInput').value,
+      category: contentEl.querySelector('#pcShortCategory').value,
+    });
     btn.disabled = true;
     try {
-      const res = await pcRequest('POST', {}, { action: 'shorten', url });
+      const res = await pcRequest('POST', {}, { action: 'shorten', url, ...meta });
       renderPcShortCreated(res);
       wcToast('短链已生成');
     } catch (e) { wcToast(`生成失败：${e.message}`); }
@@ -15112,8 +15216,18 @@ html[data-theme="light"] :is(#content#content, #mainScroll#mainScroll) .memo-tex
 </style>
 
 <style id="pc-ios-input-zoom">
-/* iOS Safari：输入框 font-size < 16px 聚焦时会强制放大整页。口令面板与两个弹窗统一兜底 16px，避免再被缩小字号拖回来 */
-:is(#popPanel#popPanel, #pcEditModal#pcEditModal, #pcTokenModal#pcTokenModal) :is(input, textarea, select){ font-size:16px !important; }
+/* iOS Safari：输入框 font-size < 16px 聚焦时会强制放大整页。口令面板与三个弹窗统一兜底 16px，避免再被缩小字号拖回来 */
+:is(#popPanel#popPanel, #pcEditModal#pcEditModal, #pcTokenModal#pcTokenModal, #pcShortEditModal#pcShortEditModal) :is(input, textarea, select){ font-size:16px !important; }
+</style>
+
+<style id="pc-short-meta">
+/* 短链类别/名称/搜索：抗全局直角化，跟随口令面板主题色 */
+#popPanel#popPanel #popBody#popBody select.pc-input{ appearance:auto !important; padding-right:8px; }
+#popPanel#popPanel #popBody#popBody .pc-short-search{ width:100%; flex:none; margin:8px 0 4px; }
+#popPanel#popPanel .pc-short-name{ font-size:.86rem; font-weight:700; color:var(--sp-ink); word-break:break-all; }
+#popPanel#popPanel .pc-short-cat{ display:inline-block; font-style:normal; font-size:.7rem; font-weight:600; color:var(--sp-accent); border:1px solid var(--sp-accent); border-radius:999px !important; padding:1px 7px; margin-right:6px; vertical-align:1px; }
+#popPanel#popPanel .pc-short-created .pc-short-name{ margin-right:6px; }
+#pcShortEditModal#pcShortEditModal select.pc-input{ appearance:auto !important; }
 </style>
 
 </body>
