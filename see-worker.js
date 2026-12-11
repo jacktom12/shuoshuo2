@@ -23,7 +23,6 @@ const ICONS = {
 };
 
 const CATS = {
-  all: { label: '全部', icon: 'all' },
   movie: { label: '电影', icon: 'movie' },
   tv: { label: '电视剧', icon: 'tv' },
   file: { label: '文件', icon: 'file' },
@@ -92,6 +91,7 @@ button,input{font:inherit}
 .nav-item:hover{background:var(--panel);color:var(--ink)}
 .nav-item.active{background:rgba(91,124,250,.14);border-color:rgba(91,124,250,.35);color:#cdd8ff;font-weight:600}
 .badge{margin-left:auto;font-size:11px;font-weight:700;color:var(--muted);background:var(--panel2);border-radius:20px;padding:2px 7px;min-width:24px;text-align:center}
+.badge:empty{display:none}
 .nav-item.active .badge{background:var(--accent);color:#fff}
 .side-foot{margin-top:auto;padding:16px 20px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;align-items:center;gap:7px}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(69,201,139,.13)}
@@ -157,10 +157,9 @@ button,input{font:inherit}
   </aside>
   <main class="main">
     <div class="top">
-      <div><h1 id="title">全部</h1><p id="subtitle">按添加时间排序 · 每页 10 条</p></div>
+      <div><h1 id="title">电影</h1><p id="subtitle">按添加时间排序 · 每页 10 条</p></div>
       <label class="search">${icon('search')}<input id="q" type="search" autocomplete="off" placeholder="搜索名称 / 短链 / 目标网址 / 类别"/></label>
     </div>
-    <div class="meta" id="meta">正在读取…</div>
     <div class="list" id="list"></div>
     <button class="more" id="more" type="button" hidden>加载更多</button>
     <div class="empty" id="empty" hidden>没有找到匹配的短链</div>
@@ -169,7 +168,7 @@ button,input{font:inherit}
 <script>
 var PAGE_TOKEN = ${JSON.stringify(token)};
 var PAGE_SIZE = ${PAGE_SIZE};
-var state = { cat: 'all', q: '', offset: 0, total: 0, loading: false, items: [] };
+var state = { cat: 'movie', q: '', offset: 0, total: 0, loading: false, items: [], counts: { movie: 0, tv: 0, file: 0 } };
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 var ICON = {
@@ -184,7 +183,7 @@ function when(iso) {
   var p = function (n) { return String(n).padStart(2, '0'); };
   return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
-var LABEL = { all: '全部', movie: '电影', tv: '电视剧', file: '文件' };
+var LABEL = { movie: '电影', tv: '电视剧', file: '文件' };
 
 /* ---------- 豆瓣直达：沿用「看过/想看」的同款思路 ---------- */
 var dbCache = {}, dbMissed = {};
@@ -253,11 +252,11 @@ function dbOpen(it) {
     window.open(u, '_blank', 'noopener');
   });
 }
-function bindDouban(start) {
-  for (var i = start; i < state.items.length; i++) {
-    var a = $('list').querySelector('[data-db-idx="' + i + '"]');
-    if (!a) continue;
-    var it = state.items[i];
+function bindDouban(rows) {
+  rows.forEach(function (row) {
+    var a = $('list').querySelector('[data-db-idx="' + row.idx + '"]');
+    if (!a) return;
+    var it = row.it;
     var direct = dbResolved(it);
     if (direct) { a.href = direct; a.dataset.dbReady = '1'; }
     a.onclick = function (e) { e.preventDefault(); dbOpen(state.items[Number(this.dataset.dbIdx)]); };
@@ -269,16 +268,17 @@ function bindDouban(start) {
         dbResolve(state.items[Number(self.dataset.dbIdx)]).then(function (u) { self.href = u; self.dataset.dbReady = '1'; });
       }, { passive: true });
     }
-  }
+  });
 }
-function prefetchDouban(start) {
-  var i = start, n = state.items.length;
+function prefetchDouban(rows) {
+  var i = 0;
   function run() {
-    if (i >= n) return;
-    var idx = i++, it = state.items[idx];
+    if (i >= rows.length) return;
+    var row = rows[i++];
+    var it = row.it;
     if (it && !dbResolved(it) && !dbMissed[dbKey(it)]) {
       dbResolve(it).then(function (u) {
-        var a = $('list').querySelector('[data-db-idx="' + idx + '"]');
+        var a = $('list').querySelector('[data-db-idx="' + row.idx + '"]');
         if (a) { a.href = u; a.dataset.dbReady = '1'; }
       });
     }
@@ -287,23 +287,25 @@ function prefetchDouban(start) {
   for (var k = 0; k < 3; k++) run();
 }
 
-/* ---------- 列表与分页 ---------- */
+/* ---------- 搜索一次全量，左侧分类只在本地筛选 ---------- */
+function visibleRows() {
+  var out = [];
+  state.items.forEach(function (it, idx) { if (it.category === state.cat) out.push({ it: it, idx: idx }); });
+  return out;
+}
 function syncMore() {
   var btn = $('more');
-  btn.hidden = state.total === 0;
-  var done = state.offset >= state.total;
-  btn.disabled = done;
-  btn.textContent = done ? '已加载全部' : '加载更多';
-  btn.classList.toggle('done', done);
-  $('empty').hidden = state.total !== 0;
+  btn.hidden = state.offset >= state.total;
+  btn.disabled = false;
+  btn.textContent = '加载更多';
+  btn.classList.remove('done');
 }
-function render(items, appended) {
-  if (!appended) state.items = [];
-  var start = state.items.length;
-  items.forEach(function (it) { state.items.push(it); });
-  var html = items.map(function (it, j) {
-    var idx = start + j;
-    var cls = it.category === 'tv' || it.category === 'file' || it.category === 'movie' ? 'cat-' + it.category : 'cat-none';
+function render() {
+  var rows = visibleRows();
+  var html = rows.map(function (row) {
+    var it = row.it;
+    var idx = row.idx;
+    var cls = 'cat-' + it.category;
     var label = LABEL[it.category] || '未分类';
     var db = it.category === 'movie' || it.category === 'tv'
       ? '<a class="icon-btn db" href="' + esc(dbFallback(it)) + '" data-db-idx="' + idx + '" title="在豆瓣查看" aria-label="在豆瓣查看">' + ico('douban', true) + '</a>'
@@ -316,13 +318,15 @@ function render(items, appended) {
       '</div><div class="acts">' + db +
       '<a class="icon-btn" href="' + esc(it.shortUrl) + '" target="_blank" rel="noopener noreferrer" title="打开短链" aria-label="打开短链">' + ico('open') + '</a></div></article>';
   }).join('');
-  $('list').innerHTML = appended ? $('list').innerHTML + html : html;
-  $('meta').textContent = state.q
-    ? '「' + LABEL[state.cat] + '」内搜索 · 共 ' + state.total + ' 条结果'
-    : LABEL[state.cat] + ' · 共 ' + state.total + ' 条';
+  $('list').innerHTML = html;
+  Object.keys(LABEL).forEach(function (cat) {
+    $('count-' + cat).textContent = state.q ? (state.counts[cat] || 0) : '';
+  });
+  $('empty').hidden = rows.length > 0;
+  $('empty').textContent = state.q ? '没有找到匹配的短链' : '该分类暂无短链';
   syncMore();
-  bindDouban(start);
-  prefetchDouban(start);
+  bindDouban(rows);
+  prefetchDouban(rows);
 }
 function load(reset) {
   if (state.loading) return;
@@ -331,44 +335,32 @@ function load(reset) {
   btn.disabled = true;
   if (!btn.hidden) btn.textContent = '读取中…';
   var offset = reset ? 0 : state.offset;
-  var category = state.cat === 'all' ? '' : state.cat;
-  var params = '?category=' + encodeURIComponent(category) + '&q=' + encodeURIComponent(state.q) +
-    '&offset=' + offset + '&limit=' + PAGE_SIZE;
+  // category 留空：一次取全量，左侧分类只在本地筛选，切菜单不再请求
+  var params = '?category=&q=' + encodeURIComponent(state.q) + '&offset=' + offset + '&limit=' + PAGE_SIZE;
   fetch('/api/shorts' + params, { headers: { 'X-Page-Token': PAGE_TOKEN } })
     .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function (d) {
       state.total = Number(d.total) || 0;
-      state.offset = offset + (d.items || []).length;
-      render(d.items || [], !reset);
+      state.counts = d.categoryCounts || { movie: 0, tv: 0, file: 0 };
+      var items = d.items || [];
+      state.items = reset ? items.slice() : state.items.concat(items);
+      state.offset = offset + items.length;
+      render();
     })
     .catch(function (e) {
       if (e.message.indexOf('403') >= 0) { location.reload(); return; }
-      $('meta').textContent = '读取失败：' + e.message;
+      $('subtitle').textContent = '读取失败：' + e.message;
     })
-    .finally(function () {
-      state.loading = false;
-      syncMore();
-    });
-}
-function counts() {
-  Object.keys(LABEL).forEach(function (cat) {
-    var c = cat === 'all' ? '' : cat;
-    fetch('/api/shorts?category=' + encodeURIComponent(c) + '&limit=1', { headers: { 'X-Page-Token': PAGE_TOKEN } })
-      .then(function (r) { return r.json(); })
-      .then(function (d) { $('count-' + cat).textContent = Number(d.total) || 0; })
-      .catch(function () {});
-  });
+    .finally(function () { state.loading = false; syncMore(); });
 }
 $('nav').addEventListener('click', function (e) {
   var btn = e.target.closest('.nav-item');
   if (!btn) return;
   state.cat = btn.dataset.cat;
-  // 搜索框有关键词时切分类：带着关键词在新分类里继续找；没关键词才是普通列表
-  state.q = $('q').value.trim();
   Array.prototype.forEach.call(document.querySelectorAll('.nav-item'), function (b) { b.classList.toggle('active', b === btn); });
   $('title').textContent = state.q ? '搜索结果' : LABEL[state.cat];
-  $('subtitle').textContent = state.q ? '仅在当前分类内搜索' : '按添加时间排序 · 每页 10 条';
-  load(true);
+  $('subtitle').textContent = state.q ? '全量搜索 · 左侧筛选结果' : '按添加时间排序 · 每页 10 条';
+  render();
 });
 $('more').addEventListener('click', function () { if (!this.disabled) load(false); });
 var timer;
@@ -377,11 +369,10 @@ $('q').addEventListener('input', function (e) {
   timer = setTimeout(function () {
     state.q = e.target.value.trim();
     $('title').textContent = state.q ? '搜索结果' : LABEL[state.cat];
-    $('subtitle').textContent = state.q ? '仅在当前分类内搜索' : '按添加时间排序 · 每页 10 条';
+    $('subtitle').textContent = state.q ? '全量搜索 · 左侧筛选结果' : '按添加时间排序 · 每页 10 条';
     load(true);
   }, 260);
 });
-counts();
 load(true);
 </script>
 </body>
