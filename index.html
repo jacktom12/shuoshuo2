@@ -3679,6 +3679,21 @@ function decodeClippings(buf) {
 }
 
 /* 解析 My Clippings.txt：按 ========== 分块，每块 = 标题行 + 元信息行 + 正文 */
+/* 标注时间解析：中文「2022年3月5日星期六 下午10:15:32」/ 英文「Saturday, March 5, 2022 10:15:32 PM」，解析失败返回 0 */
+function clipTime(s) {
+  if (!s) return 0;
+  s = String(s);
+  const m = s.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (m) {
+    let h = 0, mi = 0, sec = 0;
+    const t = s.match(/(上午|下午)\s*(\d{1,2}):(\d{2}):(\d{2})/);
+    if (t) { h = (+t[2]) % 12 + (t[1] === '下午' ? 12 : 0); mi = +t[3]; sec = +t[4]; }
+    return new Date(+m[1], +m[2] - 1, +m[3], h, mi, sec).getTime();
+  }
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? 0 : d.getTime();
+}
+
 function parseClippings(text) {
   const blocks = [];
   let cur = [];
@@ -3720,8 +3735,18 @@ function parseClippings(text) {
   });
 
   return [...books.values()]
-    .map(b => ({ ...b, count: b.items.length }))
-    .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title, 'zh-CN'));
+    .map(b => {
+      const last = Math.max(0, ...b.items.map(it => clipTime(it.added)));
+      const d = last ? new Date(last) : null;
+      return {
+        ...b,
+        count: b.items.length,
+        lastTime: last,
+        lastText: d ? `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}` : ''
+      };
+    })
+    // 书单按最近标注时间倒序：最近在读的书排最前；无时间的书按条数、书名兜底
+    .sort((a, b) => (b.lastTime - a.lastTime) || (b.count - a.count) || a.title.localeCompare(b.title, 'zh-CN'));
 }
 
 async function loadClips() {
@@ -3765,7 +3790,7 @@ function renderClips() {
           </div>
           <div class="list-col-grow min-w-0">
             <div class="font-semibold text-sm line-clamp-1" title="${escapeHtml(b.title)}">${escapeHtml(b.title)}</div>
-            <div class="text-xs opacity-60 line-clamp-1">${escapeHtml(b.author || '未知作者')} · ${b.count} 条标注</div>
+            <div class="text-xs opacity-60 line-clamp-1">${escapeHtml(b.author || '未知作者')} · ${b.count} 条标注${b.lastText ? ` · 最近 ${b.lastText}` : ''}</div>
           </div>
           <button class="btn btn-square btn-ghost btn-sm clips-open shrink-0" data-book="${escapeHtml(b.key)}" aria-label="查看标注">
             <span class="iconify text-lg" data-icon="lucide:chevron-right"></span>
