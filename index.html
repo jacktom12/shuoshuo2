@@ -1247,6 +1247,18 @@ html:is([data-theme="dark"],[data-theme="halloween"]){--home-paper:#211b29;--hom
 /* 不依赖过渡的保险：关闭态立刻摘掉 backdrop-filter。 */
 #pcTokenOverlay#pcTokenOverlay.pc-edit-overlay:not(.open),
 #pcEditOverlay#pcEditOverlay.pc-edit-overlay:not(.open){ -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
+/* 12-19 回归：短链编辑弹窗（12-04 之后新增）也是 .pc-edit-overlay 关闭态 opacity:0
+   常驻渲染树 + backdrop-filter:blur(3px)，iOS Safari 底栏采样白块复发。补进同一套退出合成，
+   时序与口令编辑弹窗一致（遮罩 .2s、弹窗 .2s）。 */
+#pcShortEditOverlay.pc-edit-overlay,
+#pcShortEditModal.pc-edit-modal{ visibility:hidden; }
+#pcShortEditOverlay.pc-edit-overlay.open,
+#pcShortEditModal.pc-edit-modal.open{ visibility:visible; }
+#pcShortEditOverlay.pc-edit-overlay{ transition:opacity .2s ease, visibility 0s linear .2s; }
+#pcShortEditOverlay.pc-edit-overlay.open{ transition:opacity .2s ease, visibility 0s; }
+#pcShortEditModal.pc-edit-modal{ transition:opacity .2s ease, transform .2s ease, visibility 0s linear .2s; }
+#pcShortEditModal.pc-edit-modal.open{ transition:opacity .2s ease, transform .2s ease, visibility 0s; }
+#pcShortEditOverlay#pcShortEditOverlay.pc-edit-overlay:not(.open){ -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
 </style></head>
 <body class="min-h-screen paper-bg text-base-content">
 <div id="bgOrbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
